@@ -225,7 +225,8 @@
       if (typeof src !== 'string') throw new Error((kind === 'drum' ? 's' : 'note') + '() attend un texte entre guillemets, ex : ' + (kind === 'drum' ? 's("bd sd")' : 'note("c3 e3 g3")'));
       this.kind = kind;
       this.pat = new Pattern(src);
-      this.speed = 1;
+      // vitesse de la piste (.fast/.slow). S'appelait « speed », ce qui cachait la méthode .speed() (hauteur de la batterie).
+      this.vitesse = 1;
       this.p = {
         gain: 0.8, wave: 'sawtooth', cutoff: kind === 'drum' ? 20000 : 4000, resonance: 1,
         attack: 0.005, release: kind === 'drum' ? 0 : 0.25, pan: 0, delay: 0,
@@ -249,8 +250,8 @@
     }
     sound(w) { return this.wave(w); }
     scale(str) { this.p.scale = parseScale(str); return this; }
-    fast(n) { if (!(n > 0)) throw new Error('.fast() attend un nombre positif'); this.speed *= n; return this; }
-    slow(n) { if (!(n > 0)) throw new Error('.slow() attend un nombre positif'); this.speed /= n; return this; }
+    fast(n) { if (!(n > 0)) throw new Error('.fast() attend un nombre positif'); this.vitesse *= n; return this; }
+    slow(n) { if (!(n > 0)) throw new Error('.slow() attend un nombre positif'); this.vitesse /= n; return this; }
 
     param(name, cycle, pos) {
       const v = this.p[name];
@@ -465,7 +466,7 @@
   const timeAt = (c) => anchorTime + (c - anchorCycle) / cps;
 
   function scheduleTrack(track, a, b) {
-    const sp = track.speed;
+    const sp = track.vitesse;
     const la = a * sp, lb = b * sp;
     for (let c = Math.floor(la); c < lb; c++) {
       for (const e of track.events(c)) {

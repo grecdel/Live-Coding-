@@ -250,7 +250,7 @@ note("<[c3,eb3,g3] [ab2,c3,eb3] [bb2,d3,f3] [g2,bb2,d3]>").wave("supersaw").atta
   const H = {
     // événements d'une piste au cycle c (dans le temps global, en tenant compte de fast/slow)
     events(track, c = 0) {
-      const sp = track.speed, out = [];
+      const sp = track.vitesse, out = [];
       for (let lc = Math.floor(c * sp); lc < (c + 1) * sp; lc++) {
         for (const e of track.events(lc)) {
           const g = (lc + e.start) / sp - c;

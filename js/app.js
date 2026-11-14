@@ -176,7 +176,7 @@
 
     tracks.forEach((tr, i) => {
       const col = TRACK_COLORS[i % TRACK_COLORS.length];
-      const lc = now * tr.speed, c = Math.floor(lc), frac = lc - c;
+      const lc = now * tr.vitesse, c = Math.floor(lc), frac = lc - c;
       const y = pad + i * laneH + 3, h = laneH - 6;
       let evs = [];
       try { evs = tr.events(c); } catch (e) { /* ignore */ }
