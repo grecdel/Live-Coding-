@@ -86,6 +86,7 @@
   }
   // Nouveau badge : une carte qui glisse en bas de l'écran, sans bloquer le jeu
   let badgeShowing = false;
+  let closeBadge = null; // ferme la carte « Nouveau badge » affichée (s'il y en a une)
   function showNextBadge() {
     if (badgeShowing || !badgeQueue.length) return;
     const b = badgeQueue.shift();
@@ -95,10 +96,11 @@
         <span><span class="eyebrow">Nouveau badge !</span><strong>${esc(b.title)}</strong><span class="muted">${esc(b.desc)}</span></span>
         <button class="btn-icon" aria-label="Fermer">✕</button></a>`);
     let gone = false;
-    const close = () => { if (gone) return; gone = true; pop.classList.add('out'); setTimeout(() => { pop.remove(); badgeShowing = false; showNextBadge(); }, 300); };
+    const close = () => { if (gone) return; gone = true; closeBadge = null; pop.classList.add('out'); setTimeout(() => { pop.remove(); badgeShowing = false; showNextBadge(); }, 300); };
     $('button', pop).addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); close(); });
     pop.addEventListener('click', close);
     document.body.appendChild(pop);
+    closeBadge = close;
     confetti();
     setTimeout(close, 4500);
   }
@@ -213,6 +215,8 @@
       msg(text, kind, fix) {
         msgEl.innerHTML = '';
         if (text) {
+          // une erreur à corriger passe avant la fête : la carte badge s'efface
+          if (kind === 'err' && closeBadge) closeBadge();
           msgEl.appendChild(document.createTextNode(text));
           if (fix) {
             const b = el('<div class="fix"><button class="btn btn-sm btn-primary">✨ Corriger pour moi</button></div>');
