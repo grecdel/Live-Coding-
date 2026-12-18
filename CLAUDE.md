@@ -9,6 +9,11 @@ ni build. Langage inspiré de la mini-notation de TidalCycles / Strudel (voir `R
 - `index.html` · `css/style.css` · `js/engine.js` (parseur, horloge, synthèse) · `js/content.js` (leçons, exercices,
   matériel, morceaux) · `js/app.js` (interface).
 - Lancer : `python3 -m http.server 8000`. Android : `./android/build.sh` → `android/dist/pulse.apk`.
+- Réglages, badges, glossaire : `localStorage` préfixe `pulse:` (`settings`, `stats`, `badges`…). Pont Android :
+  `window.PulseAndroid` (`saveWav`, `setDarkBars`) ; l'appli appelle `PulseApp.pause()` quand elle passe en arrière-plan.
+- Public visé : **enfants dès 10 ans** (et adultes). Textes simples, cibles tactiles ≥ 44 px, pas de pub, aucune donnée collectée.
+- Google Play : `.aab` fabriqué par GitHub Actions (`android/play/`) ; guide dans `docs/monetisation-publication.md`.
+  Garder `versionCode`/`versionName` identiques dans `android/tools/apkbuild.py` et `android/play/build.gradle`.
 - Le propriétaire se sert aussi de Pulse pour fabriquer les sons de ses autres projets (Rembobine, et bientôt les cris
   et ambiances de Terminagotchi) : ne pas casser ce qui permet de créer et d'exporter des sons.
 

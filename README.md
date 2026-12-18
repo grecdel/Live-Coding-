@@ -5,7 +5,10 @@ Un site pour apprendre le **live coding musical**, c'est-à-dire faire de la mus
 - **Apprendre** : 15 leçons interactives, du premier son jusqu'à la construction d'une performance, sur 3 niveaux (débutant, intermédiaire, avancé). Chaque exemple se joue et se modifie directement dans la page.
 - **Exercices** : 12 défis corrigés automatiquement. Le site analyse ce que joue ton code, puis propose un indice ou la solution.
 - **Matériel** : 4 setups complets (du bricolage à ~60 € au studio pro) et un catalogue de 31 équipements, filtrable par niveau, catégorie et budget.
-- **Studio** : un espace de jam libre avec des morceaux d'exemple et un aide-mémoire.
+- **Studio** : un espace de jam libre avec des morceaux d'exemple, un aide-mémoire, un curseur de vitesse et l'**enregistrement en fichier .wav**.
+- **Badges** : 15 récompenses à débloquer (premier son, premier défi, chasseur de bugs…).
+- **Pensé pour les enfants dès 10 ans** : barre d'onglets en bas sur téléphone, touches magiques pour taper les symboles, messages d'erreur en français simple avec un bouton « Corriger pour moi », mots difficiles expliqués d'un toucher.
+- **Réglages** (⚙️) : thème clair, sombre ou automatique, grand texte, volume, avatar et surnom.
 
 Tous les sons sont synthétisés en direct avec Web Audio. Il n'y a ni sample, ni dépendance, ni étape de build. La progression est enregistrée dans le navigateur.
 
@@ -65,6 +68,8 @@ Le fichier **`android/dist/pulse.apk`** est prêt à installer. C'est le site co
 ./android/build.sh        # Java 17+, Python 3 et curl suffisent
 ```
 
-Le SDK Android n'est pas nécessaire. Le script télécharge les outils depuis Maven Central (le framework Android 14, `dx` et `apksig`), et `android/tools/apkbuild.py` encode lui-même le manifeste binaire et la table de ressources.
+Le SDK Android n'est pas nécessaire. Le script télécharge les outils depuis Maven Central (le framework Android 14, `dx` et `apksig`), et `android/tools/apkbuild.py` encode lui-même le manifeste binaire et la table de ressources. L'appli cible Android 16 (API 36) et gère l'affichage « bord à bord ».
+
+**Google Play** : le Play Store demande un fichier `.aab`. Il est fabriqué automatiquement par GitHub Actions (`.github/workflows/android.yml`, projet Gradle dans `android/play/`) à chaque modification : onglet *Actions* → « Appli Android » → *Artifacts*. Il est signé seulement si les secrets `PULSE_UPLOAD_KEYSTORE_B64`, `PULSE_UPLOAD_STOREPASS`, `PULSE_UPLOAD_KEYALIAS` (et `PULSE_UPLOAD_KEYPASS`) existent. Voir **`docs/monetisation-publication.md`** pour toutes les étapes de publication et les pistes pour gagner de l'argent.
 
 **Signature** : l'APK est signé avec la clé de développement `android/pulse-debug.p12` (mot de passe `pulse-debug`). Comme elle est conservée dans le dépôt, chaque nouvelle version peut s'installer par-dessus l'ancienne. Cette clé est publique : pour publier sur le Play Store, il faut créer ta propre clé et la passer au script via `PULSE_KEYSTORE`, `PULSE_STOREPASS` et `PULSE_KEYALIAS`.
