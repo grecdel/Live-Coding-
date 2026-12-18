@@ -24,9 +24,11 @@
         { type: 'text', html: `<h3>Comment ça marche ici ?</h3>
 <p>Ce site embarque un petit moteur musical. Chaque éditeur ci-dessous est jouable :</p>
 <ul>
-<li>Clique sur <span class="kbd">▶ Jouer</span> (ou <span class="kbd">Ctrl</span> + <span class="kbd">Entrée</span>) pour lancer ou mettre à jour le son.</li>
-<li>Modifie le code pendant que ça joue, puis relance avec <span class="kbd">Ctrl</span> + <span class="kbd">Entrée</span> : la musique change sans s'arrêter.</li>
-<li><span class="kbd">■</span> ou <span class="kbd">Ctrl</span> + <span class="kbd">.</span> arrête tout.</li>
+<li>Appuie sur <span class="kbd">▶ Jouer</span> pour entendre le code.</li>
+<li>Change le code pendant que ça joue, puis appuie sur <span class="kbd">⟳ Mettre à jour</span> : la musique change sans s'arrêter.</li>
+<li><span class="kbd">■ Stop</span> arrête tout. <span class="kbd">↺</span> remet le code du début si tu t'es perdu.</li>
+<li>Sous le code, les touches magiques ajoutent les symboles et les sons pour toi : plus besoin de les chercher sur le clavier.</li>
+<li class="only-keyboard">Sur ordinateur : <span class="kbd">Ctrl</span> + <span class="kbd">Entrée</span> joue, <span class="kbd">Ctrl</span> + <span class="kbd">.</span> arrête.</li>
 </ul>` },
         { type: 'code', code: `// Appuie sur ▶ — voici ton premier beat !
 s("bd hh sd hh")` },
@@ -35,7 +37,7 @@ s("bd hh sd hh")` },
     },
     {
       id: 'premier-son', level: 'debutant', title: 'Ton premier son', minutes: 5,
-      summary: 'La fonction s() et les sons de batterie disponibles.',
+      summary: 'Fais ton premier « boum » avec s() et découvre la boîte à rythmes.',
       blocks: [
         { type: 'text', html: `<p>La fonction <code>s()</code> (pour <em>sound</em>) joue des sons de batterie. Entre les guillemets, tu écris le nom d'un son :</p>` },
         { type: 'code', code: `s("bd")` },
@@ -60,8 +62,8 @@ s("cp")` },
       ],
     },
     {
-      id: 'subdivisions', level: 'debutant', title: 'Subdivisions [ ] et répétitions *', minutes: 7,
-      summary: 'Grouper des sons dans un seul temps et répéter facilement.',
+      id: 'subdivisions', level: 'debutant', title: 'Grouper [ ] et répéter *', minutes: 7,
+      summary: 'Mettre plusieurs sons dans une case, et répéter sans tout réécrire.',
       blocks: [
         { type: 'text', html: `<p>Les <strong>crochets</strong> <code>[ ]</code> regroupent plusieurs sons dans <em>une seule</em> case :</p>` },
         { type: 'code', code: `s("bd [sd sd] bd [hh hh hh]")` },
@@ -114,7 +116,7 @@ note("<c2 a1 f1 g1>*4").wave("saw").cutoff(600)` },
       ],
     },
     {
-      id: 'tempo', level: 'intermediaire', title: 'Tempo : bpm, fast et slow', minutes: 5,
+      id: 'tempo', level: 'intermediaire', title: 'La vitesse : bpm, fast et slow', minutes: 5,
       summary: 'Régler la vitesse globale et la vitesse de chaque piste.',
       blocks: [
         { type: 'text', html: `<p><code>bpm()</code> règle le tempo global en battements par minute. Ici, un cycle = 4 temps. Quelques repères : hip-hop ~90, house ~124, techno ~130, drum &amp; bass ~174.</p>` },
@@ -131,7 +133,7 @@ note("c3 g3 eb4 g3 c4 g3 eb3 bb3").slow(2).wave("tri")` },
     },
     {
       id: 'timbre', level: 'intermediaire', title: 'Sculpter le timbre', minutes: 8,
-      summary: 'Formes d\'onde, filtre passe-bas, enveloppe.',
+      summary: 'Changer la couleur du son : forme d\'onde, filtre, montée et extinction.',
       blocks: [
         { type: 'text', html: `<p>Le synthé de <code>note()</code> a plusieurs <strong>formes d'onde</strong> avec <code>.wave()</code> :</p>
 <ul><li><code>sine</code> — pure et douce</li><li><code>tri</code> — un peu plus riche, type flûte</li><li><code>square</code> — creux, rétro, jeux vidéo 8-bit</li><li><code>saw</code> — brillant et agressif, base de la techno</li><li><code>supersaw</code> — 5 dents de scie désaccordées, énorme pour les nappes</li></ul>` },
@@ -157,7 +159,7 @@ note("c3 e3 g3 c4").wave("square")` },
       ],
     },
     {
-      id: 'effets', level: 'intermediaire', title: 'Effets : delay et pan', minutes: 5,
+      id: 'effets', level: 'intermediaire', title: 'Effets : écho et gauche-droite', minutes: 5,
       summary: 'Donner de l\'espace avec l\'écho et la stéréo.',
       blocks: [
         { type: 'text', html: `<p><code>.delay(x)</code> envoie la piste dans un <strong>écho</strong> calé sur le tempo (x de 0 à 1). <code>.pan(x)</code> la place dans l'espace stéréo : -1 à gauche, 0 au centre, 1 à droite.</p>` },
@@ -168,7 +170,7 @@ note("e2 ~ ~ e2 ~ ~ ~ ~").wave("tri").gain(0.8)` },
       ],
     },
     {
-      id: 'patterns-params', level: 'avance', title: 'Paramètres en motifs', minutes: 8,
+      id: 'patterns-params', level: 'avance', title: 'Des réglages qui bougent', minutes: 8,
       summary: 'Faire bouger le volume, le filtre ou le pan au rythme du morceau.',
       blocks: [
         { type: 'text', html: `<p>Secret des pros : presque toutes les méthodes acceptent un <strong>motif</strong> au lieu d'un nombre ! La valeur change alors pendant le cycle.</p>` },
@@ -185,7 +187,7 @@ note("0 2 4 6 4 2").scale("e3:minpent").fast(2).wave("square")
       ],
     },
     {
-      id: 'polyrythmes', level: 'avance', title: 'Polyrythmes et décalages', minutes: 7,
+      id: 'polyrythmes', level: 'avance', title: 'Polyrythmes : des rythmes qui se croisent', minutes: 7,
       summary: 'Superposer des cycles de longueurs différentes.',
       blocks: [
         { type: 'text', html: `<p>Un <strong>polyrythme</strong> superpose des divisions différentes du même temps. Avec la virgule, c'est immédiat :</p>` },
@@ -238,7 +240,7 @@ note("<[c3,eb3,g3] [ab2,c3,eb3] [bb2,d3,f3] [g2,bb2,d3]>").wave("supersaw").atta
 <li><a href="https://toplap.org" target="_blank" rel="noopener">TOPLAP</a> — le collectif historique, et ses nœuds locaux.</li>
 <li><a href="https://algorave.com" target="_blank" rel="noopener">Algorave</a> — trouve des soirées près de chez toi.</li>
 <li><a href="https://club.tidalcycles.org" target="_blank" rel="noopener">Tidal Club</a> — forum très accueillant pour les débutants.</li></ul>` },
-        { type: 'tip', html: 'Prochaine étape : passe par la section <strong>Exercices</strong>, puis va jammer librement dans le <strong>Studio</strong>.' },
+        { type: 'tip', html: 'Prochaine étape : relève les <strong>Défis</strong>, puis va jammer librement dans le <strong>Studio</strong>.' },
       ],
     },
   ];
@@ -270,46 +272,46 @@ note("<[c3,eb3,g3] [ab2,c3,eb3] [bb2,d3,f3] [g2,bb2,d3]>").wave("supersaw").atta
   const EXERCISES = [
     {
       id: 'ex-coeur', level: 'debutant', title: 'Le battement de cœur',
-      goal: 'Joue une grosse caisse <code>bd</code> sur chacun des 4 temps du cycle.',
-      starter: `s("bd")`, hint: 'L\'étoile * répète un son.', solution: `s("bd*4")`,
+      goal: 'Fais battre le cœur de la musique : joue la grosse caisse <code>bd</code> <strong>4 fois</strong> par tour de boucle, bien régulièrement.',
+      starter: `s("bd")`, hint: 'L\'étoile <code>*</code> répète un son : <code>bd*2</code> joue 2 fois.', solution: `s("bd*4")`,
       check(tr) {
         const st = H.drumStarts(tr, 'bd');
         if (!st.length) return { ok: false, msg: 'Je n\'entends aucune grosse caisse « bd ».' };
-        return H.sameStarts(st, [0, 0.25, 0.5, 0.75]) ? { ok: true } : { ok: false, msg: `J'entends ${st.length} « bd » par cycle, il en faut 4 régulières.` };
+        return H.sameStarts(st, [0, 0.25, 0.5, 0.75]) ? { ok: true } : { ok: false, msg: `J'entends ${st.length} « bd » à chaque tour, il en faut 4 bien réguliers.` };
       },
     },
     {
       id: 'ex-boomtchak', level: 'debutant', title: 'Boom-Tchak',
-      goal: 'Le rythme de base du rock : <code>bd</code> sur les temps 1 et 3, <code>sd</code> sur les temps 2 et 4.',
-      starter: `s("bd")`, hint: 'Il faut 4 cases dans le cycle, en alternant deux sons.', solution: `s("bd sd bd sd")`,
+      goal: 'Le rythme du rock ! « Boum » avec <code>bd</code>, puis « tchak » avec <code>sd</code>, deux fois de suite : boum, tchak, boum, tchak.',
+      starter: `s("bd")`, hint: 'Écris les 4 sons à la suite, séparés par des espaces.', solution: `s("bd sd bd sd")`,
       check(tr) {
         const bd = H.drumStarts(tr, 'bd'), sd = H.drumStarts(tr, 'sd');
-        if (!H.sameStarts(bd, [0, 0.5])) return { ok: false, msg: 'La grosse caisse doit être sur les temps 1 et 3 uniquement.' };
-        if (!H.sameStarts(sd, [0.25, 0.75])) return { ok: false, msg: 'La caisse claire doit être sur les temps 2 et 4.' };
+        if (!H.sameStarts(bd, [0, 0.5])) return { ok: false, msg: 'Le « boum » (bd) doit tomber sur la 1re et la 3e case.' };
+        if (!H.sameStarts(sd, [0.25, 0.75])) return { ok: false, msg: 'Le « tchak » (sd) doit tomber sur la 2e et la 4e case.' };
         return { ok: true };
       },
     },
     {
       id: 'ex-hh', level: 'debutant', title: 'Charleston pressé',
-      goal: 'Ajoute au beat une piste de <strong>8 charlestons</strong> <code>hh</code> réguliers par cycle, moins forts que le reste (gain inférieur à 0.6).',
+      goal: 'Ajoute une 2e ligne avec <strong>8 charlestons</strong> <code>hh</code> par tour, et rends-les plus doux avec <code>.gain(0.4)</code>.',
       starter: `s("bd sd bd sd")\n`, hint: 'Une nouvelle ligne s("hh*…") avec .gain(0.4) à la fin.', solution: `s("bd sd bd sd")\ns("hh*8").gain(0.4)`,
       check(tr) {
         const t = tr.find((x) => x.kind === 'drum' && H.events(x).filter((e) => e.value === 'hh').length >= 8);
-        if (!t) return { ok: false, msg: 'Il me faut une piste avec au moins 8 « hh » par cycle.' };
-        if (typeof t.p.gain !== 'number' || t.p.gain >= 0.6) return { ok: false, msg: 'Baisse le volume des charlestons avec .gain(0.4) par exemple.' };
+        if (!t) return { ok: false, msg: 'Il me faut une ligne avec au moins 8 « hh » par tour.' };
+        if (typeof t.p.gain !== 'number' || t.p.gain >= 0.6) return { ok: false, msg: 'Les charlestons sont trop forts : ajoute .gain(0.4) à la fin de leur ligne.' };
         return { ok: true };
       },
     },
     {
       id: 'ex-melodie', level: 'debutant', title: 'Première mélodie',
-      goal: 'Écris une mélodie avec <code>note()</code> contenant <strong>au moins 4 notes différentes</strong> et au moins un silence <code>~</code>.',
+      goal: 'Invente une mélodie avec <code>note()</code> : <strong>au moins 4 notes différentes</strong> et au moins une pause <code>~</code>.',
       starter: `note("c3")`, hint: 'Exemple de notes : c3 d3 e3 g3. Le silence s\'écrit ~.', solution: `note("c3 e3 ~ g3 d3 ~ e3 c4")`,
       check(tr) {
         const t = tr.find((x) => x.kind === 'note');
         if (!t) return { ok: false, msg: 'Utilise la fonction note().' };
         const vals = new Set(H.events(t).map((e) => e.value));
         if (vals.size < 4) return { ok: false, msg: `J'entends ${vals.size} note(s) différente(s), il en faut 4.` };
-        if (!/~/.test(t.pat.src)) return { ok: false, msg: 'Ajoute au moins un silence ~ pour faire respirer la mélodie.' };
+        if (!/~/.test(t.pat.src)) return { ok: false, msg: 'Ajoute au moins une pause ~ pour faire respirer la mélodie.' };
         return { ok: true };
       },
     },
@@ -326,16 +328,16 @@ note("<[c3,eb3,g3] [ab2,c3,eb3] [bb2,d3,f3] [g2,bb2,d3]>").wave("supersaw").atta
     },
     {
       id: 'ex-alterne', level: 'intermediaire', title: 'Le motif qui évolue',
-      goal: 'Crée une piste dont le contenu est <strong>différent au cycle 1 et au cycle 2</strong>, grâce à l\'alternance <code>&lt; &gt;</code>.',
+      goal: 'Fais une piste qui <strong>change à chaque tour</strong> de boucle, grâce aux chevrons <code>&lt; &gt;</code>.',
       starter: `s("bd sd bd sd")`, hint: 'Remplace un son par <sd cp>.', solution: `s("bd <sd cp> bd <sd [cp cp]>")`,
       check(tr) {
         const ok = tr.some((t) => JSON.stringify(H.events(t, 0)) !== JSON.stringify(H.events(t, 1)));
-        return ok ? { ok: true } : { ok: false, msg: 'Toutes tes pistes sont identiques d\'un cycle à l\'autre. Utilise < >.' };
+        return ok ? { ok: true } : { ok: false, msg: 'Ta musique est pareille à chaque tour. Essaie < > : par exemple <sd cp>.' };
       },
     },
     {
       id: 'ex-accord', level: 'intermediaire', title: 'Accord parfait',
-      goal: 'Joue un <strong>accord</strong> : au moins 3 notes qui démarrent au même instant.',
+      goal: 'Joue un <strong>accord</strong> : au moins 3 notes en même temps.',
       starter: `note("c3")`, hint: 'Dans des crochets, la virgule superpose : [a,b,c].', solution: `note("[c3,e3,g3]").wave("supersaw").release(1)`,
       check(tr) {
         for (const t of tr.filter((x) => x.kind === 'note')) {
@@ -343,37 +345,37 @@ note("<[c3,eb3,g3] [ab2,c3,eb3] [bb2,d3,f3] [g2,bb2,d3]>").wave("supersaw").atta
           H.events(t).forEach((e) => { const k = Math.round(e.start * 1000); count[k] = (count[k] || 0) + 1; });
           if (Object.values(count).some((c) => c >= 3)) return { ok: true };
         }
-        return { ok: false, msg: 'Je ne trouve pas 3 notes simultanées.' };
+        return { ok: false, msg: 'Je n\'entends pas 3 notes en même temps. Mets-les entre [ ] séparées par des virgules.' };
       },
     },
     {
       id: 'ex-acid', level: 'intermediaire', title: 'Basse acid',
-      goal: 'Une basse en <code>saw</code> ou <code>square</code>, filtrée sous 1000 Hz avec une résonance d\'au moins 5. Au moins 8 notes par cycle.',
+      goal: 'Fais une basse qui grince ! <code>.wave("saw")</code>, un filtre <code>.cutoff()</code> plus petit que 1000, et <code>.resonance()</code> à 5 ou plus. Au moins 8 notes par tour.',
       starter: `note("c2")`, hint: '.wave("saw").cutoff(500).resonance(8) et note("c2*8")…', solution: `note("c2*4 [c2 c3] eb2 c2").fast(2).wave("saw").cutoff(500).resonance(8)`,
       check(tr) {
         const t = tr.find((x) => x.kind === 'note' && ['sawtooth', 'square'].includes(x.p.wave));
         if (!t) return { ok: false, msg: 'Il faut une piste note() avec .wave("saw") ou .wave("square").' };
         if (typeof t.p.cutoff !== 'number' || t.p.cutoff >= 1000) return { ok: false, msg: 'Le .cutoff() doit être un nombre inférieur à 1000.' };
         if (typeof t.p.resonance !== 'number' || t.p.resonance < 5) return { ok: false, msg: 'Monte la .resonance() à 5 ou plus.' };
-        if (H.events(t).length < 8) return { ok: false, msg: 'Il faut au moins 8 notes par cycle.' };
+        if (H.events(t).length < 8) return { ok: false, msg: 'Il faut au moins 8 notes par tour.' };
         return { ok: true };
       },
     },
     {
       id: 'ex-house', level: 'avance', title: 'Recette house',
-      goal: 'Tempo entre 120 et 128 bpm, <code>bd</code> sur les 4 temps et <code>oh</code> (charleston ouvert) <strong>entre</strong> les temps (contretemps).',
+      goal: 'La recette de la house : une vitesse <code>bpm</code> entre 120 et 128, <code>bd</code> 4 fois par tour, et <code>oh</code> pile <strong>entre</strong> chaque <code>bd</code>.',
       starter: `bpm(100)\ns("bd*4")`, hint: 'Le contretemps : "~ oh" répété 4 fois.', solution: `bpm(124)\ns("bd*4")\ns("[~ oh]*4").gain(0.5)`,
       check(tr) {
         const b = global.Pulse.getBpm();
-        if (b < 120 || b > 128) return { ok: false, msg: `Le tempo est ${b} bpm : vise entre 120 et 128.` };
-        if (!H.sameStarts(H.drumStarts(tr, 'bd'), [0, 0.25, 0.5, 0.75])) return { ok: false, msg: 'La grosse caisse doit jouer exactement les 4 temps.' };
-        if (!H.sameStarts(H.drumStarts(tr, 'oh'), [0.125, 0.375, 0.625, 0.875])) return { ok: false, msg: 'Les « oh » doivent tomber pile entre les temps (4 par cycle).' };
+        if (b < 120 || b > 128) return { ok: false, msg: `La vitesse est de ${b} bpm : vise entre 120 et 128.` };
+        if (!H.sameStarts(H.drumStarts(tr, 'bd'), [0, 0.25, 0.5, 0.75])) return { ok: false, msg: 'Le « bd » doit jouer 4 fois par tour, bien régulier.' };
+        if (!H.sameStarts(H.drumStarts(tr, 'oh'), [0.125, 0.375, 0.625, 0.875])) return { ok: false, msg: 'Les « oh » doivent tomber pile entre les « bd » (4 par tour).' };
         return { ok: true };
       },
     },
     {
       id: 'ex-gamme', level: 'avance', title: 'Mélodie modale',
-      goal: 'Une mélodie de <strong>8 notes ou plus</strong> utilisant <code>.scale()</code> dans une gamme mineure (<code>minor</code>, <code>dorian</code>, <code>phrygian</code> ou <code>minpent</code>), avec au moins un degré négatif.',
+      goal: 'Une mélodie de <strong>8 notes ou plus</strong> avec <code>.scale()</code> dans une gamme un peu triste (<code>minor</code>, <code>dorian</code>, <code>phrygian</code> ou <code>minpent</code>), avec au moins un nombre négatif pour descendre sous la note de départ.',
       starter: `note("0 1 2 3")`, hint: 'note("0 2 -1 4 …").scale("a3:minor")', solution: `note("0 2 4 2 -1 0 -3 ~ 4 7 6 4").scale("a3:dorian").wave("tri").delay(0.3)`,
       check(tr) {
         const t = tr.find((x) => x.kind === 'note' && x.p.scale);
@@ -382,14 +384,14 @@ note("<[c3,eb3,g3] [ab2,c3,eb3] [bb2,d3,f3] [g2,bb2,d3]>").wave("supersaw").atta
         const minors = ['minor', 'dorian', 'phrygian', 'minpent'].map((k) => global.Pulse.SCALES[k].join());
         if (!minors.includes(st)) return { ok: false, msg: 'Choisis une gamme mineure : minor, dorian, phrygian ou minpent.' };
         const evs = H.events(t);
-        if (evs.length < 8) return { ok: false, msg: `${evs.length} notes par cycle, il en faut 8.` };
-        if (!evs.some((e) => parseFloat(e.value) < 0)) return { ok: false, msg: 'Utilise au moins un degré négatif, comme -2.' };
+        if (evs.length < 8) return { ok: false, msg: `${evs.length} notes par tour, il en faut 8.` };
+        if (!evs.some((e) => parseFloat(e.value) < 0)) return { ok: false, msg: 'Utilise au moins un nombre négatif, comme -2.' };
         return { ok: true };
       },
     },
     {
       id: 'ex-poly', level: 'avance', title: '3 contre 4',
-      goal: 'Crée un <strong>polyrythme</strong> : un son joué 3 fois par cycle et un autre 4 fois, régulièrement, en même temps.',
+      goal: '<strong>3 contre 4</strong> : un son joué 3 fois par tour et un autre 4 fois par tour, en même temps. Ça s\'appelle un polyrythme !',
       starter: `s("bd*4")`, hint: 'Utilise la virgule [a*3, b*4] ou deux pistes.', solution: `s("[lt*3, hh*4]")`,
       check(tr) {
         const all = {};
@@ -402,7 +404,7 @@ note("<[c3,eb3,g3] [ab2,c3,eb3] [bb2,d3,f3] [g2,bb2,d3]>").wave("supersaw").atta
     },
     {
       id: 'ex-morceau', level: 'avance', title: 'Ton premier morceau',
-      goal: 'Au moins <strong>5 pistes</strong>, dont une avec <code>.delay()</code>, une avec un paramètre en motif (ex : <code>.gain("1 0.3")</code>) et une avec <code>.pan()</code>.',
+      goal: 'Au moins <strong>5 pistes</strong>, dont une avec de l\'écho <code>.delay()</code>, une qui va à gauche ou à droite avec <code>.pan()</code>, et un réglage qui bouge, par exemple <code>.gain("1 0.3")</code>.',
       starter: `bpm(122)\ns("bd*4")\n`, hint: 'Reprends tout ce que tu as appris : batterie, basse, accords, mélodie…',
       solution: `bpm(122)\ns("bd*4")\ns("~ cp").fast(2).delay(0.2)\ns("hh*16").gain("0.5 0.15 0.3 0.15").pan("-0.4 0.4")\nnote("<c2 ab1 bb1 g1>*8").wave("saw").cutoff(700).resonance(5).gain(0.5)\nnote("<[c3,eb3,g3] [ab2,c3,eb3]>").wave("supersaw").release(1).gain(0.3)`,
       check(tr) {
@@ -410,7 +412,7 @@ note("<[c3,eb3,g3] [ab2,c3,eb3] [bb2,d3,f3] [g2,bb2,d3]>").wave("supersaw").atta
         if (!tr.some((t) => t.p.delay instanceof global.Pulse.Pattern || t.p.delay > 0)) return { ok: false, msg: 'Ajoute .delay() sur une piste.' };
         if (!tr.some((t) => t.p.pan instanceof global.Pulse.Pattern || t.p.pan !== 0)) return { ok: false, msg: 'Utilise .pan() sur une piste.' };
         const pk = ['gain', 'cutoff', 'pan', 'delay', 'resonance', 'transpose', 'attack', 'release'];
-        if (!tr.some((t) => pk.some((k) => t.p[k] instanceof global.Pulse.Pattern))) return { ok: false, msg: 'Mets un paramètre en motif, ex : .gain("1 0.3").' };
+        if (!tr.some((t) => pk.some((k) => t.p[k] instanceof global.Pulse.Pattern))) return { ok: false, msg: 'Fais bouger un réglage, par exemple : .gain("1 0.3").' };
         return { ok: true };
       },
     },
@@ -557,5 +559,67 @@ note("<c3 a2 f2 g2>*4").wave("tri").gain(0.6)` },
     ['.speed(1.5)', 'Hauteur de la batterie'],
   ];
 
-  global.Content = { LEVELS, LESSONS, EXERCISES, GEAR, GEAR_CATS, KITS, PRESETS, CHEATSHEET, H };
+  /* ---------------------------------------------------------------------
+     BADGES — check(st) reçoit l'état du joueur :
+     st.lessons / st.exercises (Set d'identifiants), st.stats (compteurs)
+     --------------------------------------------------------------------- */
+  const lessonsOf = (lvl) => LESSONS.filter((l) => l.level === lvl).map((l) => l.id);
+  const all = (set, ids) => ids.every((id) => set.has(id));
+  const BADGES = [
+    { id: 'premier-son', icon: '🔊', color: '#22d3ee', title: 'Premier son', desc: 'Lancer la musique pour la 1re fois.', check: (st) => st.stats.plays >= 1 },
+    { id: 'premier-defi', icon: '🎯', color: '#34d399', title: 'Premier défi', desc: 'Réussir un défi.', check: (st) => st.exercises.size >= 1 },
+    { id: 'batteur', icon: '🥁', color: '#34d399', title: 'Batteur', desc: 'Finir toutes les leçons 🌱 Débutant.', check: (st) => all(st.lessons, lessonsOf('debutant')) },
+    { id: 'melodiste', icon: '🎹', color: '#a78bfa', title: 'Mélodiste', desc: 'Réussir le défi « Première mélodie ».', check: (st) => st.exercises.has('ex-melodie') },
+    { id: 'chasseur-bugs', icon: '🐛', color: '#fb923c', title: 'Chasseur de bugs', desc: 'Corriger 3 erreurs dans ton code.', check: (st) => st.stats.fixes >= 3 },
+    { id: 'sans-aide', icon: '🧠', color: '#f472b6', title: 'Sans filet', desc: 'Réussir un défi sans indice ni solution.', check: (st) => st.stats.noHelpWins >= 1 },
+    { id: 'savant-fou', icon: '🧪', color: '#e879f9', title: 'Savant fou', desc: 'Faire jouer 5 pistes en même temps.', check: (st) => st.stats.maxTracks >= 5 },
+    { id: 'explorateur', icon: '🔥', color: '#fbbf24', title: 'Explorateur', desc: 'Finir toutes les leçons 🔥 Intermédiaire.', check: (st) => all(st.lessons, lessonsOf('intermediaire')) },
+    { id: 'dj', icon: '🎧', color: '#60a5fa', title: 'DJ', desc: 'Écouter 3 morceaux du Studio.', check: (st) => (st.stats.presets || []).length >= 3 },
+    { id: 'producteur', icon: '⏺️', color: '#fb7185', title: 'Producteur', desc: 'Enregistrer ta musique en fichier son.', check: (st) => st.stats.recordings >= 1 },
+    { id: 'champion', icon: '🏅', color: '#fbbf24', title: 'Champion', desc: 'Réussir 6 défis.', check: (st) => st.exercises.size >= 6 },
+    { id: 'cameleon', icon: '🦎', color: '#34d399', title: 'Caméléon', desc: 'Changer les couleurs dans les réglages.', check: (st) => st.stats.themeChanged >= 1 },
+    { id: 'infatigable', icon: '🔁', color: '#22d3ee', title: 'Infatigable', desc: 'Lancer la musique 50 fois.', check: (st) => st.stats.plays >= 50 },
+    { id: 'maitre', icon: '🚀', color: '#f472b6', title: 'Maître du code', desc: 'Finir les 15 leçons.', check: (st) => all(st.lessons, LESSONS.map((l) => l.id)) },
+    { id: 'legende', icon: '👑', color: '#fbbf24', title: 'Légende', desc: 'Réussir les 12 défis.', check: (st) => all(st.exercises, EXERCISES.map((e) => e.id)) },
+  ];
+
+  /* ---------------------------------------------------------------------
+     MOTS MAGIQUES — lexique pour les enfants. Le premier passage de chaque
+     mot dans une leçon devient touchable et affiche sa définition.
+     --------------------------------------------------------------------- */
+  const GLOSSARY = [
+    ['live coding', 'Faire de la musique en écrivant du code, en direct, devant des gens.'],
+    ['Algorave', 'Une fête où l\'on danse sur de la musique créée en direct avec du code.'],
+    ['cycle', 'Un tour de boucle. La musique se répète à chaque tour, comme un manège.'],
+    ['bpm', '« Battements par minute » : la vitesse de la musique. 60 = un battement par seconde.'],
+    ['tempo', 'La vitesse de la musique.'],
+    ['motif', 'Une petite suite de sons qui se répète, écrite entre guillemets : "bd sd".'],
+    ['piste', 'Une ligne de musique. Chaque s() ou note() est une piste, et toutes jouent ensemble.'],
+    ['octave', 'Le même nom de note, plus aigu ou plus grave. c4 est un do plus aigu que c3.'],
+    ['synthétiseur', 'Un instrument électronique qui fabrique des sons à partir de rien.'],
+    ['forme d\'onde', 'Le « dessin » de la vibration du son. Il change sa couleur : doux, creux, brillant…'],
+    ['filtre', 'Il enlève une partie du son, comme quand tu mets les mains sur tes oreilles.'],
+    ['résonance', 'Elle fait « siffler » le filtre, pour un son qui grince (le son « acid »).'],
+    ['enveloppe', 'La façon dont un son commence et s\'arrête : d\'un coup ou tout doucement.'],
+    ['gamme', 'Une famille de notes qui sonnent bien ensemble. Avec elle, impossible de jouer faux.'],
+    ['accord', 'Plusieurs notes jouées en même temps.'],
+    ['degré', 'Le numéro d\'une note dans la gamme : 0 = la 1re note, 1 = la 2e, etc.'],
+    ['polyrythme', 'Deux rythmes différents joués en même temps, qui se croisent.'],
+    ['écho', 'Le son se répète en s\'éloignant, comme quand tu cries dans la montagne.'],
+    ['stéréo', 'Le son peut venir de gauche, de droite ou du milieu. Au casque, c\'est magique !'],
+    ['groove', 'Ce qui donne envie de bouger la tête sur une musique.'],
+    ['charleston', 'Les deux petites cymbales de la batterie qui font « tss tss ».'],
+    ['contretemps', 'Pile entre deux battements, là où on ne l\'attend pas.'],
+    ['MIDI', 'Un langage que les instruments électroniques utilisent pour se parler.'],
+    ['Hz', 'Hertz : nombre de vibrations par seconde. Plus il y en a, plus le son est aigu.'],
+    ['méthode', 'Un réglage qu\'on colle à une piste avec un point, comme .gain(0.5).'],
+  ];
+
+  const LEVEL_KIDS = {
+    debutant: 'Tes premiers sons et tes premiers rythmes. Aucune connaissance nécessaire !',
+    intermediaire: 'Des musiques qui changent, des sons qui grincent, des accords.',
+    avance: 'Des réglages qui bougent, des rythmes qui se croisent, ton premier concert.',
+  };
+
+  global.Content = { LEVELS, LESSONS, EXERCISES, GEAR, GEAR_CATS, KITS, PRESETS, CHEATSHEET, H, BADGES, GLOSSARY, LEVEL_KIDS };
 })(typeof window !== 'undefined' ? window : globalThis);

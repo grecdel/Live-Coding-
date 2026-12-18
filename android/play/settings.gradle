@@ -1,0 +1,9 @@
+// Projet Gradle utilisé UNIQUEMENT pour fabriquer le fichier .aab demandé par Google Play.
+// (L'APK à installer soi-même se fabrique sans Gradle avec android/build.sh.)
+pluginManagement {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+}
+dependencyResolutionManagement {
+    repositories { google(); mavenCentral() }
+}
+rootProject.name = 'pulse-play'

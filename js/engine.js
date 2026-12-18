@@ -516,19 +516,134 @@
       const fn = new Function('s', 'sound', 'note', 'n', 'bpm', '"use strict";\n' + code);
       fn(api.s, api.sound, api.note, api.n, api.bpm);
     } catch (e) {
-      return { ok: false, error: humanError(e) };
+      const h = humanError(e, code);
+      return { ok: false, error: h.msg, fix: h.fix };
     }
     try { if (newBpm !== null) setBpm(newBpm); } catch (e) { return { ok: false, error: e.message }; }
     tracks = created;
-    return { ok: true, tracks: created, bpm: bpmValue };
+    return { ok: true, tracks: created, bpm: bpmValue, warnings: unknownSounds(created) };
   }
 
-  function humanError(e) {
+  /* ---------- Messages d'erreur compréhensibles par un enfant ---------- */
+  const FUNCS = ['s', 'note', 'bpm', 'sound', 'n'];
+  const METHODS = ['gain', 'cutoff', 'lpf', 'resonance', 'attack', 'release', 'pan', 'delay', 'transpose', 'speed', 'wave', 'scale', 'fast', 'slow'];
+
+  function distance(a, b) {
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) {
+      for (let j = 1; j <= b.length; j++) {
+        d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+    }
+    return d[a.length][b.length];
+  }
+  function closest(word, list) {
+    let best = null, bd = Infinity;
+    for (const w of list) { const x = distance(word.toLowerCase(), w); if (x < bd) { bd = x; best = w; } }
+    return bd <= Math.max(1, Math.round(word.length / 2.5)) ? best : null;
+  }
+  const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+  function humanError(e, code) {
     const msg = e && e.message ? e.message : String(e);
-    if (e instanceof SyntaxError) return 'Erreur de syntaxe : ' + msg + ' (vérifie tes guillemets et parenthèses)';
-    if (/is not defined/.test(msg)) return msg.replace(/(\w+) is not defined/, '« $1 » n\'existe pas. Fonctions disponibles : s(), note(), bpm()');
-    if (/is not a function/.test(msg)) return msg + ' — cette méthode n\'existe pas. Consulte l\'aide-mémoire.';
-    return msg;
+    if (e instanceof SyntaxError) {
+      // une ligne avec un nombre impair de guillemets ?
+      const lines = code.split('\n');
+      const bad = lines.findIndex((l) => ((l.replace(/\/\/.*$/, '').match(/"/g) || []).length) % 2 === 1);
+      if (bad >= 0) return { msg: `Oups ! Il manque un guillemet " à la ligne ${bad + 1}. Un motif s'écrit toujours entre deux guillemets, comme s("bd sd").` };
+      // s(bd sd) : les guillemets ont été oubliés
+      const nq = /\b(s|note|n|sound)\(\s*([A-Za-z~\[<][^)"']*)\)/.exec(code);
+      if (nq) return { msg: `Il manque les guillemets autour des sons : écris ${nq[1]}("${nq[2].trim()}") au lieu de ${nq[1]}(${nq[2].trim()}).`, fix: code.replace(/\b(s|note|n|sound)\(\s*([A-Za-z~\[<][^)"']*)\)/g, (_, f, a) => `${f}("${a.trim()}")`) };
+      const open = (code.match(/\(/g) || []).length, close = (code.match(/\)/g) || []).length;
+      if (open > close) return { msg: 'Oups ! Il manque une parenthèse fermante « ) ». Chaque « ( » a besoin de sa « ) ».' };
+      if (close > open) return { msg: 'Oups ! Il y a une parenthèse « ) » en trop.' };
+      return { msg: 'Le code est mal écrit quelque part. Vérifie les guillemets " et les parenthèses ( ). Le bouton ↺ remet le code du début.' };
+    }
+    let m = /^(\w+) is not defined/.exec(msg);
+    if (m) {
+      const w = m[1];
+      if (FUNCS.includes(w.toLowerCase())) {
+        return { msg: `Écris « ${w.toLowerCase()} » en minuscules : l'ordinateur fait la différence entre ${w} et ${w.toLowerCase()}.`, fix: code.replace(new RegExp('\\b' + escRe(w) + '(?=\\s*\\()', 'g'), w.toLowerCase()) };
+      }
+      const c = closest(w, ['s', 'note', 'bpm']);
+      if (c && c !== 's') return { msg: `Je ne connais pas « ${w} ». Tu voulais écrire « ${c} » ?`, fix: code.replace(new RegExp('\\b' + escRe(w) + '\\b', 'g'), c) };
+      return { msg: `Je ne connais pas « ${w} ». Les commandes sont : s("…") pour la batterie, note("…") pour les notes, bpm(…) pour la vitesse. N'oublie pas les guillemets autour des sons !` };
+    }
+    m = /\.?(\w+) is not a function/.exec(msg);
+    if (m) {
+      const w = m[1].split('.').pop();
+      const c = closest(w, METHODS);
+      if (c) return { msg: `Je ne connais pas « .${w}() ». Tu voulais écrire « .${c}() » ?`, fix: code.replace(new RegExp('\\.' + escRe(w) + '\\s*\\(', 'g'), '.' + c + '(') };
+      return { msg: `« .${w}() » n'existe pas. Regarde l'aide-mémoire du Studio pour voir ce qui existe.` };
+    }
+    return { msg };
+  }
+
+  // Sons de batterie inconnus (ex : s("kick")) : la musique joue, mais on prévient.
+  function unknownSounds(list) {
+    const bad = new Set();
+    for (const t of list) {
+      if (t.kind !== 'drum') continue;
+      for (let c = 0; c < 4; c++) {
+        for (const e of t.events(c)) {
+          const name = String(e.value).split(':')[0].toLowerCase();
+          if (!DRUMS.includes(name) && noteToMidi(name) === null && isNaN(Number(name))) bad.add(name);
+        }
+      }
+    }
+    return [...bad];
+  }
+
+  /* ---------- Volume général ---------- */
+  let volume = 0.7;
+  function setVolume(v) {
+    volume = Math.max(0, Math.min(1, Number(v)));
+    if (master) { master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setTargetAtTime(volume, ctx.currentTime, 0.02); }
+  }
+
+  /* ---------- Enregistrement en .wav ---------- */
+  let rec = null;
+  function startRecording() {
+    ensureAudio();
+    if (rec) return;
+    const node = ctx.createScriptProcessor(4096, 2, 2);
+    rec = { node, left: [], right: [], frames: 0 };
+    const MAX = ctx.sampleRate * 300; // 5 minutes maximum
+    node.onaudioprocess = (ev) => {
+      if (!rec || rec.frames > MAX) return;
+      rec.left.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+      rec.right.push(new Float32Array(ev.inputBuffer.getChannelData(1)));
+      rec.frames += ev.inputBuffer.length;
+    };
+    analyser.connect(node);
+    node.connect(ctx.destination); // nécessaire pour que le nœud tourne (il ne produit que du silence)
+  }
+  function stopRecording() {
+    if (!rec) return null;
+    const r = rec; rec = null;
+    try { analyser.disconnect(r.node); r.node.disconnect(); } catch (e) { /* déjà débranché */ }
+    if (!r.frames) return null;
+    return encodeWav(r.left, r.right, r.frames, ctx.sampleRate);
+  }
+  function encodeWav(left, right, frames, rate) {
+    const buf = new ArrayBuffer(44 + frames * 4);
+    const v = new DataView(buf);
+    const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    str(0, 'RIFF'); v.setUint32(4, 36 + frames * 4, true); str(8, 'WAVE');
+    str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true);
+    str(36, 'data'); v.setUint32(40, frames * 4, true);
+    let o = 44;
+    for (let b = 0; b < left.length; b++) {
+      const L = left[b], R = right[b];
+      for (let i = 0; i < L.length; i++) {
+        v.setInt16(o, Math.max(-1, Math.min(1, L[i])) * 0x7fff, true);
+        v.setInt16(o + 2, Math.max(-1, Math.min(1, R[i])) * 0x7fff, true);
+        o += 4;
+      }
+    }
+    return new Blob([buf], { type: 'audio/wav' });
   }
 
   function start() {
@@ -536,6 +651,8 @@
     if (ctx.state === 'suspended') ctx.resume();
     if (playing) return;
     playing = true;
+    master.gain.cancelScheduledValues(ctx.currentTime);
+    master.gain.setValueAtTime(volume, ctx.currentTime);
     anchorTime = ctx.currentTime + 0.06; anchorCycle = 0; schedCycle = 0;
     if (delayNode) delayNode.delayTime.value = Math.min(1.9, (60 / bpmValue) * 0.75);
     timer = setInterval(tick, 25);
@@ -554,7 +671,8 @@
       master.gain.cancelScheduledValues(now);
       master.gain.setValueAtTime(master.gain.value, now);
       master.gain.linearRampToValueAtTime(0, now + 0.05);
-      master.gain.linearRampToValueAtTime(0.7, now + 0.6);
+      master.gain.setValueAtTime(0, now + 0.4);
+      master.gain.linearRampToValueAtTime(volume, now + 0.45);
     }
     listeners.forEach((f) => f('stop'));
   }
@@ -571,7 +689,8 @@
 
   global.Pulse = {
     Pattern, Track, parseMini, noteToMidi, SCALES, DRUMS,
-    evaluate, start, stop, preview, setBpm,
+    evaluate, start, stop, preview, setBpm, setVolume, startRecording, stopRecording,
+    isRecording: () => !!rec,
     isPlaying: () => playing,
     getTracks: () => tracks,
     getBpm: () => bpmValue,

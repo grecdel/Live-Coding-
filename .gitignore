@@ -1,2 +1,4 @@
 android/.cache/
 android/build/
+android/play/build/
+android/play/.gradle/

@@ -1,0 +1,59 @@
+# Fabrique automatiquement l'appli Android à chaque modification :
+#  - pulse.apk : à installer soi-même sur un téléphone (signée avec la clé de test) ;
+#  - pulse.aab : le format demandé par Google Play (signé seulement si les secrets existent).
+# Les fichiers sont à télécharger dans l'onglet « Actions » de GitHub, rubrique « Artifacts ».
+name: Appli Android
+
+on:
+  push:
+    paths: ['android/**', 'index.html', 'css/**', 'js/**', 'fonts/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: APK (sans Gradle)
+        run: ./android/build.sh
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Clé d'envoi Google Play (si les secrets sont configurés)
+        env:
+          KEY_B64: ${{ secrets.PULSE_UPLOAD_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEY_B64" ]; then
+            echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/upload.p12"
+            echo "PULSE_UPLOAD_KEYSTORE=$RUNNER_TEMP/upload.p12" >> "$GITHUB_ENV"
+            echo "Clé d'envoi trouvée : le .aab sera signé."
+          else
+            echo "::notice::Pas de secret PULSE_UPLOAD_KEYSTORE_B64 : le .aab ne sera pas signé (Google Play le refusera)."
+          fi
+
+      - name: AAB pour Google Play
+        working-directory: android/play
+        env:
+          PULSE_UPLOAD_STOREPASS: ${{ secrets.PULSE_UPLOAD_STOREPASS }}
+          PULSE_UPLOAD_KEYALIAS: ${{ secrets.PULSE_UPLOAD_KEYALIAS }}
+          PULSE_UPLOAD_KEYPASS: ${{ secrets.PULSE_UPLOAD_KEYPASS }}
+        run: gradle --no-daemon bundleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pulse-android
+          path: |
+            android/dist/pulse.apk
+            android/play/build/outputs/bundle/release/*.aab
+          if-no-files-found: error

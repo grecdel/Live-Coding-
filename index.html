@@ -2,39 +2,56 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pulse — Apprendre le live coding</title>
-  <meta name="description" content="Apprends le live coding musical : leçons interactives, exercices corrigés automatiquement et guide du matériel, du DIY à la table de mixage pro.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pulse — Fais de la musique avec du code</title>
+  <meta name="description" content="Apprends le live coding musical dès 10 ans : leçons à écouter, défis corrigés tout de suite, badges à gagner et guide du matériel.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>〰️</text></svg>">
   <meta name="theme-color" content="#0b0b14">
+  <script>
+    // applique le thème et la taille du texte avant l'affichage (évite un flash de couleurs)
+    try {
+      var s = JSON.parse(localStorage.getItem('pulse:settings') || '{}');
+      if (s.theme && s.theme !== 'auto') document.documentElement.setAttribute('data-theme', s.theme);
+      if (s.size) document.documentElement.setAttribute('data-size', s.size);
+    } catch (e) {}
+  </script>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <header class="topbar">
-    <a href="#accueil" class="brand" aria-label="Accueil">
+    <a href="#accueil" class="brand" aria-label="Pulse, accueil">
       <span class="brand-logo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
       <span class="brand-name">Pulse</span>
     </a>
-    <button class="menu-btn" aria-label="Menu" aria-expanded="false">☰</button>
-    <nav class="nav">
-      <a href="#accueil" data-route="accueil">Accueil</a>
-      <a href="#apprendre" data-route="apprendre">Apprendre</a>
-      <a href="#exercices" data-route="exercices">Exercices</a>
-      <a href="#materiel" data-route="materiel">Matériel</a>
-      <a href="#studio" data-route="studio" class="nav-cta">Studio ▶</a>
+    <nav class="nav" aria-label="Navigation principale">
+      <a href="#accueil" data-route="accueil">🏠 Accueil</a>
+      <a href="#apprendre" data-route="apprendre">🎓 Leçons</a>
+      <a href="#exercices" data-route="exercices">🎯 Défis</a>
+      <a href="#materiel" data-route="materiel">🎛️ Matériel</a>
+      <a href="#studio" data-route="studio" class="nav-cta">🎹 Studio</a>
     </nav>
     <div class="global-transport">
-      <span class="live-dot" title="Lecture en cours"></span>
-      <button class="btn-icon" id="global-stop" title="Tout arrêter (Ctrl + .)">■</button>
+      <span class="live-dot" title="Musique en cours"></span>
+      <a href="#badges" class="star-count" id="star-count" title="Mes badges" aria-label="Mes badges">🏆 0</a>
+      <button class="btn-icon" id="settings-btn" title="Réglages" aria-label="Réglages">⚙️</button>
+      <button class="btn-icon" id="global-stop" title="Tout arrêter" aria-label="Tout arrêter">■</button>
     </div>
   </header>
 
   <main id="view" tabindex="-1"></main>
 
   <footer class="footer">
-    <p>Pulse — un terrain de jeu pour apprendre le live coding. Inspiré par <a href="https://strudel.cc" target="_blank" rel="noopener">Strudel</a>, <a href="https://tidalcycles.org" target="_blank" rel="noopener">TidalCycles</a> et la communauté <a href="https://toplap.org" target="_blank" rel="noopener">TOPLAP</a>.</p>
-    <p class="muted">Tous les sons sont synthétisés en direct dans ton navigateur. Prix du matériel indicatifs.</p>
+    <p>Pulse — un terrain de jeu pour apprendre le live coding. Aucune donnée collectée, aucune publicité. <a href="#apropos">À propos</a> · <a href="#materiel">Matériel</a></p>
+    <p>Tous les sons sont fabriqués en direct par ton appareil.</p>
   </footer>
+
+  <nav class="tabbar" aria-label="Navigation">
+    <a href="#accueil" data-route="accueil"><span class="ti">🏠</span>Accueil</a>
+    <a href="#apprendre" data-route="apprendre"><span class="ti">🎓</span>Leçons</a>
+    <a href="#exercices" data-route="exercices"><span class="ti">🎯</span>Défis</a>
+    <a href="#studio" data-route="studio"><span class="ti">🎹</span>Studio</a>
+    <a href="#badges" data-route="badges"><span class="ti">🏆</span>Badges</a>
+  </nav>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

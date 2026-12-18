@@ -1,10 +1,12 @@
 /* =========================================================================
-   Pulse — interface : navigation, éditeurs, visualisation, pages
+   Pulse — interface : navigation, éditeurs, visualisation, pages,
+   réglages (thème clair/sombre), badges, mots magiques
    ========================================================================= */
 (function () {
   'use strict';
-  const { LEVELS, LESSONS, EXERCISES, GEAR, GEAR_CATS, KITS, PRESETS, CHEATSHEET, H } = window.Content;
+  const { LEVELS, LESSONS, EXERCISES, GEAR, GEAR_CATS, KITS, PRESETS, CHEATSHEET, H, BADGES, GLOSSARY, LEVEL_KIDS } = window.Content;
   const view = document.getElementById('view');
+  const ANDROID = window.PulseAndroid || null; // pont fourni par l'appli Android
 
   /* ---------- utilitaires ---------- */
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -17,15 +19,19 @@
   const store = {
     get(k, d) { try { const v = localStorage.getItem('pulse:' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('pulse:' + k, JSON.stringify(v)); } catch (e) { /* stockage indisponible */ } },
+    clear() { try { Object.keys(localStorage).filter((k) => k.startsWith('pulse:')).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* */ } },
   };
   const doneSet = (k) => new Set(store.get(k, []));
-  const markDone = (k, id) => { const s = doneSet(k); s.add(id); store.set(k, [...s]); };
+  const markDone = (k, id) => { const s = doneSet(k); s.add(id); store.set(k, [...s]); checkBadges(); };
+
+  const isTouch = window.matchMedia('(pointer: coarse)').matches;
+  document.body.classList.toggle('touch', isTouch);
 
   let toastTimer;
   function toast(msg) {
     const t = $('#toast');
     t.textContent = msg; t.classList.add('show');
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
   }
 
   function confetti() {
@@ -41,6 +47,120 @@
       setTimeout(() => c.remove(), 3500);
     }
   }
+
+  /* ---------- réglages ---------- */
+  const AVATARS = ['🦊', '🐼', '🐸', '🦄', '🐙', '🤖', '👾', '🐱', '🐶', '🦖', '🐝', '🌟'];
+  const settings = Object.assign({ theme: 'auto', size: 'normal', volume: 0.7, name: '', avatar: '🦊' }, store.get('settings', {}));
+  function applySettings() {
+    const root = document.documentElement;
+    if (settings.theme === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', settings.theme);
+    root.setAttribute('data-size', settings.size);
+    window.Pulse.setVolume(settings.volume);
+    const dark = settings.theme === 'dark' || (settings.theme === 'auto' && !window.matchMedia('(prefers-color-scheme: light)').matches);
+    const meta = $('meta[name="theme-color"]'); if (meta) meta.content = dark ? '#0b0b14' : '#f7f6fc';
+    if (ANDROID && ANDROID.setDarkBars) { try { ANDROID.setDarkBars(dark); } catch (e) { /* ancienne appli */ } }
+    readThemeColors();
+  }
+  function saveSettings() { store.set('settings', settings); applySettings(); }
+  window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', applySettings);
+
+  /* ---------- statistiques et badges ---------- */
+  const stats = Object.assign({ plays: 0, fixes: 0, maxTracks: 0, presets: [], recordings: 0, themeChanged: 0, noHelpWins: 0 }, store.get('stats', {}));
+  function bump(k, n = 1) { stats[k] = (stats[k] || 0) + n; store.set('stats', stats); checkBadges(); }
+  function gotBadges() { return store.get('badges', {}); }
+  const badgeQueue = [];
+  function checkBadges() {
+    const got = gotBadges();
+    const st = { lessons: doneSet('lessons'), exercises: doneSet('exercises'), stats };
+    let changed = false;
+    for (const b of BADGES) {
+      if (got[b.id]) continue;
+      let ok = false; try { ok = b.check(st); } catch (e) { /* */ }
+      if (ok) { got[b.id] = new Date().toISOString().slice(0, 10); changed = true; badgeQueue.push(b); }
+    }
+    if (changed) { store.set('badges', got); updateStarCount(); showNextBadge(); }
+  }
+  function updateStarCount() {
+    const n = Object.keys(gotBadges()).length;
+    const s = $('#star-count'); if (s) s.innerHTML = `🏆 ${n}`;
+  }
+  // Nouveau badge : une carte qui glisse en bas de l'écran, sans bloquer le jeu
+  let badgeShowing = false;
+  function showNextBadge() {
+    if (badgeShowing || !badgeQueue.length) return;
+    const b = badgeQueue.shift();
+    badgeShowing = true;
+    const pop = el(`<a class="badge-pop" href="#badges" role="status" style="--c:${b.color}">
+        <span class="medal-icon" aria-hidden="true">${b.icon}</span>
+        <span><span class="eyebrow">Nouveau badge !</span><strong>${esc(b.title)}</strong><span class="muted">${esc(b.desc)}</span></span>
+        <button class="btn-icon" aria-label="Fermer">✕</button></a>`);
+    let gone = false;
+    const close = () => { if (gone) return; gone = true; pop.classList.add('out'); setTimeout(() => { pop.remove(); badgeShowing = false; showNextBadge(); }, 300); };
+    $('button', pop).addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); close(); });
+    pop.addEventListener('click', close);
+    document.body.appendChild(pop);
+    confetti();
+    setTimeout(close, 4500);
+  }
+
+  /* ---------- fenêtres (réglages, confirmation) ---------- */
+  function openSheet(inner, label) {
+    const back = el(`<div class="sheet-back" role="dialog" aria-modal="true" aria-label="${esc(label)}"><div class="sheet">${inner}</div></div>`);
+    const close = () => { back.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    back.addEventListener('click', (e) => { if (e.target === back || e.target.closest('[data-close]')) close(); });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(back);
+    back.close = close;
+    return back;
+  }
+  function confirmSheet(title, text, yes, onYes) {
+    const s = openSheet(`<h2>${title}</h2><p>${text}</p>
+      <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:20px">
+        <button class="btn" data-close>Non, annuler</button><button class="btn btn-primary" data-yes>${yes}</button></div>`, title);
+    $('[data-yes]', s).addEventListener('click', () => { s.close(); onYes(); });
+    $('[data-yes]', s).focus();
+  }
+
+  function openSettings() {
+    const seg = (key, opts) => `<div class="seg" data-key="${key}">${opts.map(([v, l]) => `<button data-v="${v}" class="${settings[key] === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    const s = openSheet(`
+      <h2>⚙️ Réglages <button class="btn-icon" data-close aria-label="Fermer">✕</button></h2>
+      <div class="row"><span class="label">Ton avatar</span>
+        <div class="avatars">${AVATARS.map((a) => `<button data-av="${a}" class="${settings.avatar === a ? 'on' : ''}" aria-label="Avatar ${a}">${a}</button>`).join('')}</div></div>
+      <div class="row"><label for="set-name">Ton surnom</label>
+        <input id="set-name" class="text-input" maxlength="20" placeholder="Ex : DJ Pixel" value="${esc(settings.name)}" autocomplete="off">
+        <small class="muted">Il reste sur cet appareil, il n'est envoyé nulle part.</small></div>
+      <div class="row"><span class="label">Couleurs</span>${seg('theme', [['auto', '🌗 Auto'], ['light', '☀️ Clair'], ['dark', '🌙 Sombre']])}</div>
+      <div class="row"><span class="label">Taille du texte</span>${seg('size', [['normal', 'Normal'], ['grand', 'Grand texte']])}</div>
+      <div class="row"><label for="set-vol">🔊 Volume</label><input id="set-vol" type="range" min="0" max="1" step="0.05" value="${settings.volume}"></div>
+      <div class="row"><span class="label">Recommencer</span>
+        <button class="btn btn-danger" id="set-reset">🗑️ Effacer ma progression et mes badges</button></div>
+      <div class="row"><a href="#materiel" data-close>🎛️ Choisir son matériel</a> · <a href="#apropos" data-close>À propos et confidentialité</a></div>`, 'Réglages');
+    $$('.seg', s).forEach((g) => g.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      settings[g.dataset.key] = b.dataset.v; saveSettings();
+      $$('button', g).forEach((x) => x.classList.toggle('on', x === b));
+      if (g.dataset.key === 'theme') bump('themeChanged');
+    }));
+    $('.avatars', s).addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      settings.avatar = b.dataset.av; saveSettings(); updateProfileBits();
+      $$('.avatars button', s).forEach((x) => x.classList.toggle('on', x === b));
+    });
+    $('#set-name', s).addEventListener('input', (e) => { settings.name = e.target.value.trim(); saveSettings(); updateProfileBits(); });
+    $('#set-vol', s).addEventListener('input', (e) => { settings.volume = +e.target.value; saveSettings(); });
+    $('#set-reset', s).addEventListener('click', () => {
+      s.close();
+      confirmSheet('Tout effacer ?', 'Tes leçons terminées, tes défis réussis et tes badges seront effacés. Ça ne peut pas être annulé.', 'Oui, tout effacer', () => {
+        const keep = { ...settings };
+        store.clear(); store.set('settings', keep);
+        Object.keys(stats).forEach((k) => { stats[k] = Array.isArray(stats[k]) ? [] : 0; });
+        updateStarCount(); toast('Tout est effacé. C\'est reparti !'); router();
+      });
+    });
+  }
+  function updateProfileBits() { $$('[data-avatar]').forEach((n) => { n.textContent = settings.avatar; }); }
 
   /* ---------- coloration syntaxique ---------- */
   const TOKEN_RE = /(\/\/.*$)|("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)(?=\s*\()/gm;
@@ -61,17 +181,25 @@
 
   /* ---------- éditeur jouable ---------- */
   let activeEditor = null;
+  const KEY_SYMBOLS = ['"', '~', '*', '[', ']', '<', '>', ',', '.', '(', ')'];
+  const KEY_DRUMS = ['bd', 'sd', 'hh', 'oh', 'cp', 'rim', 'lt', 'cb'];
+  const KEY_NOTES = ['c3', 'd3', 'e3', 'f3', 'g3', 'a3', 'b3', 'c4'];
 
   function createEditor(code, opts = {}) {
     const root = el(`
       <div class="editor">
         <div class="ed-bar">
-          <button class="ed-play" title="Jouer / mettre à jour (Ctrl + Entrée)">▶ Jouer</button>
-          <button class="ed-stop" title="Arrêter (Ctrl + .)">■ Stop</button>
-          <button class="ed-reset" title="Revenir au code d'origine">↺</button>
-          <span class="ed-hint"><span class="kbd">Ctrl</span>+<span class="kbd">Entrée</span> mettre à jour · <span class="kbd">Ctrl</span>+<span class="kbd">.</span> stop</span>
+          <button class="ed-play" title="Jouer / mettre à jour">▶ Jouer</button>
+          <button class="ed-stop" title="Arrêter">■ Stop</button>
+          <button class="ed-reset" title="Revenir au code du début" aria-label="Revenir au code du début">↺</button>
+          <span class="ed-hint only-keyboard"><span class="kbd">Ctrl</span>+<span class="kbd">Entrée</span> jouer · <span class="kbd">Ctrl</span>+<span class="kbd">.</span> stop</span>
         </div>
-        <div class="ed-body"><pre aria-hidden="true"></pre><textarea rows="1" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Éditeur de code"></textarea></div>
+        <div class="ed-body"><pre aria-hidden="true"></pre><textarea rows="1" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Code de la musique"></textarea></div>
+        <div class="ed-keys" aria-label="Touches magiques">
+          ${KEY_SYMBOLS.map((k) => `<button class="key" data-k="${esc(k)}" tabindex="-1">${esc(k)}</button>`).join('')}
+          <span class="sep"></span>
+          ${(opts.notes ? KEY_NOTES : KEY_DRUMS).map((k) => `<button class="key snd" data-k="${k}" data-word="1" tabindex="-1">${k}</button>`).join('')}
+        </div>
         <canvas class="ed-viz"></canvas>
         <div class="ed-msg" role="status"></div>
       </div>`);
@@ -79,11 +207,19 @@
     const original = code;
 
     const ed = {
-      root, canvas: $('canvas', root),
+      root, canvas: $('canvas', root), hadError: false,
       getCode: () => ta.value,
       setCode(c) { ta.value = c; sync(); },
-      msg(text, kind) {
-        msgEl.textContent = text || '';
+      msg(text, kind, fix) {
+        msgEl.innerHTML = '';
+        if (text) {
+          msgEl.appendChild(document.createTextNode(text));
+          if (fix) {
+            const b = el('<div class="fix"><button class="btn btn-sm btn-primary">✨ Corriger pour moi</button></div>');
+            b.firstChild.addEventListener('click', () => { ed.setCode(fix); opts.onRun ? opts.onRun(ed) : ed.play(); });
+            msgEl.appendChild(b);
+          }
+        }
         msgEl.className = 'ed-msg' + (text ? ' show ' + kind : '');
       },
       setActive(on) {
@@ -101,6 +237,28 @@
       if (opts.onChange) opts.onChange(ta.value);
     }
 
+    // Touches magiques : insèrent un symbole ou un son sans faire disparaître le clavier du téléphone
+    const keys = $('.ed-keys', root);
+    keys.addEventListener('pointerdown', (e) => { if (e.target.closest('.key')) e.preventDefault(); });
+    keys.addEventListener('click', (e) => {
+      const k = e.target.closest('.key'); if (!k) return;
+      let txt = k.dataset.k;
+      const focused = document.activeElement === ta;
+      let s = focused ? ta.selectionStart : ta.value.length, en = focused ? ta.selectionEnd : ta.value.length;
+      if (!focused && /\)\s*$/.test(ta.value)) {
+        // pas de curseur : on vise la fin du dernier motif "…"
+        const q = ta.value.lastIndexOf('"'); if (q > 0) { s = en = q; }
+      }
+      if (k.dataset.word) {
+        const before = ta.value.slice(0, s), after = ta.value.slice(en);
+        if (before && !/[\s"[<,~]$/.test(before)) txt = ' ' + txt;
+        if (after && !/^[\s"\]>,*]/.test(after)) txt = txt + ' ';
+      }
+      ta.setRangeText(txt, s, en, 'end');
+      sync();
+      if (focused || !isTouch) ta.focus();
+    });
+
     ta.value = code;
     ta.addEventListener('input', sync);
     ta.addEventListener('scroll', () => { pre.scrollLeft = ta.scrollLeft; });
@@ -109,8 +267,7 @@
       else if ((e.ctrlKey || e.metaKey) && e.key === '.') { e.preventDefault(); window.Pulse.stop(); }
       else if (e.key === 'Tab' && !e.shiftKey) {
         e.preventDefault();
-        const s = ta.selectionStart;
-        ta.setRangeText('  ', s, ta.selectionEnd, 'end');
+        ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end');
         sync();
       }
     });
@@ -118,7 +275,6 @@
     $('.ed-stop', root).addEventListener('click', () => window.Pulse.stop());
     $('.ed-reset', root).addEventListener('click', () => { ed.setCode(original); ed.msg('', ''); });
 
-    // la hauteur n'est connue qu'une fois dans le DOM
     requestAnimationFrame(sync);
     return ed;
   }
@@ -126,23 +282,36 @@
   function playEditor(ed) {
     let r;
     try { r = window.Pulse.evaluate(ed.getCode()); } catch (e) { r = { ok: false, error: e.message }; }
-    if (!r.ok) { ed.msg('⚠ ' + r.error, 'err'); return r; }
+    if (!r.ok) { ed.hadError = true; ed.msg('🤖 ' + r.error, 'err', r.fix); return r; }
+    if (ed.hadError) { ed.hadError = false; bump('fixes'); }
     ed.msg('', '');
     if (activeEditor && activeEditor !== ed) activeEditor.setActive(false);
     activeEditor = ed;
     ed.setActive(true);
     try { window.Pulse.start(); } catch (e) { ed.msg('⚠ ' + e.message, 'err'); return { ok: false, error: e.message }; }
-    if (!r.tracks.length) ed.msg('Aucune piste : écris par exemple s("bd sd")', 'ok');
+    if (!r.tracks.length) ed.msg('Il n\'y a aucun son à jouer. Écris par exemple : s("bd sd")', 'ok');
+    else if (r.warnings && r.warnings.length) {
+      ed.msg(`🤖 Je ne connais pas ${r.warnings.map((w) => '« ' + w + ' »').join(', ')} : ce son reste muet. Sons de batterie : ${window.Pulse.DRUMS.join(', ')}.`, 'err');
+    }
+    stats.maxTracks = Math.max(stats.maxTracks || 0, r.tracks.length);
+    bump('plays');
     return r;
   }
 
   window.Pulse.on((ev) => {
     document.body.classList.toggle('is-playing', ev === 'start');
     if (ev === 'stop' && activeEditor) { activeEditor.setActive(false); activeEditor = null; }
+    if (ev === 'stop' && window.Pulse.isRecording()) finishRecording();
   });
 
   /* ---------- visualisation ---------- */
   const TRACK_COLORS = ['#a78bfa', '#22d3ee', '#f472b6', '#34d399', '#fbbf24', '#fb923c', '#60a5fa', '#e879f9'];
+  let themeCol = {};
+  function readThemeColors() {
+    const cs = getComputedStyle(document.documentElement);
+    const v = (n) => cs.getPropertyValue(n).trim();
+    themeCol = { text: v('--text'), bg: v('--viz-bg'), line: v('--line'), onAccent: v('--on-accent'), a1: v('--accent'), a2: v('--accent-2'), a3: v('--accent-3') };
+  }
   let scopeBuf = null;
 
   function drawViz() {
@@ -151,7 +320,7 @@
     if (!ed || !window.Pulse.isPlaying() || !document.body.contains(ed.root)) return;
     const cv = ed.canvas;
     const tracks = window.Pulse.getTracks();
-    const laneH = 24, scopeH = 44, pad = 10;
+    const laneH = 26, scopeH = 44, pad = 10;
     const cssH = pad * 2 + Math.max(1, tracks.length) * laneH + scopeH;
     ed.root.style.setProperty('--viz-h', cssH + 'px');
     const dpr = window.devicePixelRatio || 1;
@@ -164,15 +333,14 @@
 
     const now = window.Pulse.now();
     const x0 = 12, w = W - 24;
-    // grille des temps
-    g.strokeStyle = 'rgba(255,255,255,.06)'; g.lineWidth = 1;
+    g.strokeStyle = themeCol.line; g.lineWidth = 1;
     for (let i = 0; i <= 16; i++) {
       const x = x0 + (w * i) / 16;
-      g.globalAlpha = i % 4 === 0 ? 1 : 0.4;
+      g.globalAlpha = i % 4 === 0 ? 0.9 : 0.35;
       g.beginPath(); g.moveTo(x, pad); g.lineTo(x, pad + tracks.length * laneH); g.stroke();
     }
     g.globalAlpha = 1;
-    g.font = '600 10px JetBrains Mono, monospace'; g.textBaseline = 'middle';
+    g.font = '600 11px JetBrains Mono, monospace'; g.textBaseline = 'middle';
 
     tracks.forEach((tr, i) => {
       const col = TRACK_COLORS[i % TRACK_COLORS.length];
@@ -180,31 +348,29 @@
       const y = pad + i * laneH + 3, h = laneH - 6;
       let evs = [];
       try { evs = tr.events(c); } catch (e) { /* ignore */ }
-      // pour les accords, empile légèrement
       evs.forEach((e) => {
         const ex = x0 + e.start * w, ew = Math.max(3, e.dur * w - 2);
         const on = frac >= e.start && frac < e.start + e.dur;
-        g.fillStyle = col; g.globalAlpha = on ? 1 : 0.28;
-        roundRect(g, ex, y, ew, h, 4); g.fill();
+        g.fillStyle = col; g.globalAlpha = on ? 1 : 0.32;
+        roundRect(g, ex, y, ew, h, 5); g.fill();
         if (ew > 22) {
-          g.globalAlpha = on ? 1 : 0.8;
-          g.fillStyle = on ? '#0b0b14' : '#ececf6';
-          g.fillText(String(e.value).slice(0, Math.floor(ew / 7)), ex + 5, y + h / 2 + 1);
+          g.globalAlpha = 1;
+          g.fillStyle = on ? '#0b0b14' : themeCol.text;
+          g.fillText(String(e.value).slice(0, Math.floor(ew / 7.5)), ex + 5, y + h / 2 + 1);
         }
       });
       g.globalAlpha = 1;
-      g.fillStyle = '#fff';
+      g.fillStyle = themeCol.text;
       g.fillRect(x0 + frac * w, y - 2, 2, h + 4);
     });
 
-    // oscilloscope
     const an = window.Pulse.analyser();
     if (an) {
       if (!scopeBuf || scopeBuf.length !== an.fftSize) scopeBuf = new Uint8Array(an.fftSize);
       an.getByteTimeDomainData(scopeBuf);
       const sy = Hh - scopeH / 2 - 4;
       const grad = g.createLinearGradient(0, 0, W, 0);
-      grad.addColorStop(0, '#a78bfa'); grad.addColorStop(0.5, '#22d3ee'); grad.addColorStop(1, '#f472b6');
+      grad.addColorStop(0, themeCol.a1); grad.addColorStop(0.5, themeCol.a2); grad.addColorStop(1, themeCol.a3);
       g.strokeStyle = grad; g.lineWidth = 2; g.beginPath();
       const step = scopeBuf.length / W;
       for (let x = 0; x < W; x++) {
@@ -221,34 +387,30 @@
     g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
     g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
   }
-  requestAnimationFrame(drawViz);
 
   /* ---------- animation de l'accueil ---------- */
   let heroRAF = null;
   function heroAnim(cv) {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const g = cv.getContext('2d');
-    const lines = [
-      { c: 'rgba(167,139,250,.55)', a: 38, f: 0.009, s: 0.6, o: 0.35 },
-      { c: 'rgba(34,211,238,.45)', a: 28, f: 0.014, s: -0.9, o: 0.55 },
-      { c: 'rgba(244,114,182,.4)', a: 46, f: 0.006, s: 0.4, o: 0.75 },
-    ];
+    const lines = [{ k: 'a1', a: 38, f: 0.009, s: 0.6, o: 0.35 }, { k: 'a2', a: 28, f: 0.014, s: -0.9, o: 0.55 }, { k: 'a3', a: 46, f: 0.006, s: 0.4, o: 0.75 }];
     let t = 0;
     function frame() {
       if (!document.body.contains(cv)) { heroRAF = null; return; }
       const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, Hh = cv.clientHeight;
-      if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); }
+      if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(Hh * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); }
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, W, Hh);
       const energy = document.body.classList.contains('is-playing') ? 1.8 : 1;
       lines.forEach((l) => {
-        g.strokeStyle = l.c; g.lineWidth = 2; g.beginPath();
+        g.strokeStyle = themeCol[l.k]; g.globalAlpha = 0.5; g.lineWidth = 2; g.beginPath();
         for (let x = 0; x <= W; x += 4) {
           const y = Hh * l.o + Math.sin(x * l.f + t * l.s) * l.a * energy * Math.sin(x * 0.002 + t * 0.3);
           x ? g.lineTo(x, y) : g.moveTo(x, y);
         }
         g.stroke();
       });
+      g.globalAlpha = 1;
       t += 0.03;
       if (!reduce) heroRAF = requestAnimationFrame(frame);
     }
@@ -256,24 +418,72 @@
     frame();
   }
 
+  /* ---------- mots magiques (lexique) ---------- */
+  const GLOSS_RE = GLOSSARY.map(([w], i) => ({ i, re: new RegExp('(^|[^\\p{L}])(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + 's?)(?=[^\\p{L}]|$)', 'iu') }));
+  function addGlossary(root) { addGlossaryRest(root, new Set()); }
+  function addGlossaryRest(root, used) {
+    // transforme le 1er passage de chaque mot, puis recommence sur le texte restant
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.parentElement.closest('code, a, button, .editor, h1, h2, h3, .kbd, table') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    });
+    const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const text = node.nodeValue;
+      for (const g of GLOSS_RE) {
+        if (used.has(g.i)) continue;
+        const m = g.re.exec(text);
+        if (!m) continue;
+        used.add(g.i);
+        const start = m.index + m[1].length, end = start + m[2].length;
+        const btn = document.createElement('button');
+        btn.className = 'term'; btn.dataset.t = g.i; btn.textContent = text.slice(start, end);
+        const after = document.createTextNode(text.slice(end));
+        node.nodeValue = text.slice(0, start);
+        node.parentNode.insertBefore(btn, node.nextSibling);
+        node.parentNode.insertBefore(after, btn.nextSibling);
+        return addGlossaryRest(root, used);
+      }
+    }
+  }
+  let termPop = null;
+  function closeTerm() { if (termPop) { termPop.remove(); termPop = null; } }
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('.term');
+    if (!t) { if (termPop && !e.target.closest('.term-pop')) closeTerm(); return; }
+    closeTerm();
+    const [w, def] = GLOSSARY[+t.dataset.t];
+    termPop = el(`<div class="term-pop" role="tooltip"><strong>✨ ${esc(w)}</strong>${esc(def)}</div>`);
+    document.body.appendChild(termPop);
+    const r = t.getBoundingClientRect(), pw = termPop.offsetWidth, ph = termPop.offsetHeight;
+    let x = Math.min(Math.max(16, r.left + r.width / 2 - pw / 2), innerWidth - pw - 16);
+    let y = r.bottom + 8; if (y + ph > innerHeight - 16) y = r.top - ph - 8;
+    termPop.style.left = x + 'px'; termPop.style.top = y + 'px';
+  });
+  window.addEventListener('scroll', closeTerm, { passive: true });
+
+  const bip = (html) => `<div class="tip"><span class="bip" aria-hidden="true">🤖</span><div><span class="tip-who">Bip, ton robot musicien :</span>${html}</div></div>`;
+
   /* =====================================================================
      PAGES
      ===================================================================== */
   function progressBar(done, total) {
     const pct = total ? Math.round((done / total) * 100) : 0;
-    return `<div class="progress"><span style="width:${pct}%"></span></div><div class="progress-label"><span>${done}/${total}</span><span>${pct}%</span></div>`;
+    return `<div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div><div class="progress-label"><span>${done}/${total}</span><span>${pct}%</span></div>`;
   }
+  const nextLesson = () => { const d = doneSet('lessons'); return LESSONS.find((l) => !d.has(l.id)) || LESSONS[0]; };
 
   /* ---------- Accueil ---------- */
   function renderHome() {
     const dl = doneSet('lessons'), de = doneSet('exercises');
+    const nb = Object.keys(gotBadges()).length;
+    const started = dl.size + de.size > 0;
+    const nl = nextLesson();
     const levelCards = Object.entries(LEVELS).map(([k, L]) => {
       const ls = LESSONS.filter((l) => l.level === k), ex = EXERCISES.filter((e) => e.level === k);
       const done = ls.filter((l) => dl.has(l.id)).length + ex.filter((e) => de.has(e.id)).length;
       const first = ls.find((l) => !dl.has(l.id)) || ls[0];
-      const txt = { debutant: 'Sons, rythmes, silences, premières mélodies. Aucune connaissance requise.', intermediaire: 'Alternances, tempo, synthèse sonore, gammes et effets.', avance: 'Paramètres animés, polyrythmes, construire une vraie performance.' }[k];
       return `<a class="card level-card" style="--c:${L.color}" href="#apprendre/${first.id}">
-        <span class="card-icon">${L.icon}</span><h3>${L.label}</h3><p>${txt}</p>
+        <span class="card-icon">${L.icon}</span><h3>${L.label}</h3><p>${LEVEL_KIDS[k]}</p>
         <div style="margin-top:18px">${progressBar(done, ls.length + ex.length)}</div>
         <div class="card-foot">${done ? 'Continuer' : 'Commencer'} →</div></a>`;
     }).join('');
@@ -283,18 +493,19 @@
         <canvas aria-hidden="true"></canvas>
         <div class="container hero-inner">
           <div class="fade-in">
-            <div class="eyebrow">Apprendre le live coding musical</div>
-            <h1>Code ta musique.<br><span class="grad-text">En direct.</span></h1>
-            <p class="lead">Écris quelques lignes, appuie sur ▶ et entends ton code devenir un beat. Des leçons interactives, des exercices corrigés automatiquement et un guide pour choisir ton matériel.</p>
+            <div class="eyebrow">Apprendre le live coding</div>
+            <h1>Fais de la musique<br><span class="grad-text">avec du code !</span></h1>
+            <p class="lead">Tu écris quelques mots, tu appuies sur ▶… et ton ordinateur se met à jouer de la batterie. Des leçons courtes, des défis, des badges à gagner.</p>
+            ${started ? `<div class="welcome-back"><span class="avatar" data-avatar>${settings.avatar}</span>
+              <div><strong>Re-bonjour${settings.name ? ' ' + esc(settings.name) : ''} !</strong><br><span class="muted">${dl.size} leçon${dl.size > 1 ? 's' : ''} · ${de.size} défi${de.size > 1 ? 's' : ''} · ${nb} badge${nb > 1 ? 's' : ''}</span></div></div>` : ''}
             <div class="hero-actions">
-              <a class="btn btn-primary" href="#apprendre/intro">Commencer gratuitement →</a>
-              <a class="btn" href="#studio">Ouvrir le studio</a>
+              <a class="btn btn-primary btn-big" href="#apprendre/${nl.id}">${started ? '▶ Continuer : ' + esc(nl.title) : '▶ C\'est parti !'}</a>
+              <a class="btn btn-big" href="#studio">🎹 Jouer librement</a>
             </div>
             <div class="hero-stats">
               <div><strong>${LESSONS.length}</strong><span>leçons</span></div>
-              <div><strong>${EXERCISES.length}</strong><span>exercices</span></div>
-              <div><strong>${GEAR.length}</strong><span>équipements</span></div>
-              <div><strong>0 €</strong><span>rien à installer</span></div>
+              <div><strong>${EXERCISES.length}</strong><span>défis</span></div>
+              <div><strong>${BADGES.length}</strong><span>badges</span></div>
             </div>
           </div>
           <div class="fade-in" id="hero-editor" style="animation-delay:.15s"></div>
@@ -303,26 +514,25 @@
 
       <section class="section"><div class="container">
         <h2 class="section-title">Choisis ton niveau</h2>
-        <p class="section-sub">Que tu n'aies jamais écrit une ligne de code ou que tu prépares ta première Algorave, il y a un parcours pour toi.</p>
+        <p class="section-sub">Commence par le début si tu n'as jamais codé : tout est expliqué pas à pas.</p>
         <div class="cards cards-3">${levelCards}</div>
       </div></section>
 
       <section class="section"><div class="container">
         <h2 class="section-title">Comment ça marche ?</h2>
-        <p class="section-sub">Le live coding, c'est une boucle : écrire, écouter, modifier. Encore et encore, devant le public.</p>
         <div class="steps">
-          <div class="step"><h3>Apprends</h3><p>Des leçons courtes avec des exemples jouables en un clic. Modifie-les, casse-les, écoute ce qui change.</p></div>
-          <div class="step"><h3>Pratique</h3><p>Des défis musicaux vérifiés automatiquement : le site écoute ton code et te dit ce qui manque.</p></div>
-          <div class="step"><h3>Joue</h3><p>Lâche-toi dans le studio avec des morceaux d'exemple, puis équipe-toi pour la scène.</p></div>
+          <div class="step"><h3>J'apprends</h3><p>Des leçons courtes avec des exemples à écouter. Change-les, casse-les : rien ne peut s'abîmer !</p></div>
+          <div class="step"><h3>Je relève des défis</h3><p>Pulse écoute ta musique et te dit ce qui manque. Coincé ? Bip te donne un indice.</p></div>
+          <div class="step"><h3>Je gagne des badges</h3><p>Chaque progrès débloque une médaille. Arriveras-tu à toutes les collectionner ?</p></div>
         </div>
       </div></section>
 
       <section class="section"><div class="container">
         <div class="cards cards-4">
-          <a class="card" href="#apprendre"><span class="card-icon">📚</span><h3>Apprendre</h3><p>Des bases de la mini-notation jusqu'à la performance live.</p><div class="card-foot">Voir les leçons →</div></a>
-          <a class="card" href="#exercices"><span class="card-icon">🎯</span><h3>Exercices</h3><p>${EXERCISES.length} défis corrigés, du premier beat au morceau complet.</p><div class="card-foot">Relever un défi →</div></a>
-          <a class="card" href="#materiel"><span class="card-icon">🎛️</span><h3>Matériel</h3><p>Du contrôleur Arduino fait maison à la table de mixage de club.</p><div class="card-foot">Choisir mon setup →</div></a>
-          <a class="card" href="#studio"><span class="card-icon">🎹</span><h3>Studio</h3><p>Un espace libre, des morceaux d'exemple et un aide-mémoire.</p><div class="card-foot">Jammer →</div></a>
+          <a class="card" href="#apprendre"><span class="card-icon">🎓</span><h3>Leçons</h3><p>De ton premier « boum » jusqu'à ton premier concert.</p><div class="card-foot">Apprendre →</div></a>
+          <a class="card" href="#exercices"><span class="card-icon">🎯</span><h3>Défis</h3><p>${EXERCISES.length} défis musicaux, corrigés tout de suite.</p><div class="card-foot">Relever un défi →</div></a>
+          <a class="card" href="#badges"><span class="card-icon">🏆</span><h3>Badges</h3><p>${nb} sur ${BADGES.length} gagnés. Collectionne-les tous !</p><div class="card-foot">Voir mes badges →</div></a>
+          <a class="card" href="#materiel"><span class="card-icon">🎛️</span><h3>Matériel</h3><p>Pour les parents et les grands : de quoi s'équiper, du bricolage au studio.</p><div class="card-foot">Choisir son matériel →</div></a>
         </div>
       </div></section>`;
 
@@ -331,7 +541,7 @@
 s("bd*4")
 s("~ cp").fast(2)
 s("hh*8").gain("0.4 0.15")
-note("<c2 eb2 ab1 bb1>*4").wave("saw").cutoff(700).resonance(6)
+note("<c2 eb2 ab1 bb1>*4").wave("saw").cutoff(700)
 note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
     $('#hero-editor').appendChild(ed.root);
   }
@@ -347,37 +557,38 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
         `<a class="side-link ${x.id === currentId ? 'active' : ''} ${done.has(x.id) ? 'done' : ''}" href="#${base}/${x.id}"><span class="check">${done.has(x.id) ? '✓' : ''}</span>${esc(x.title)}</a>`).join('');
     }).join('');
     return `<aside class="sidebar">
-      <div class="side-progress"><strong>${title}</strong>${progressBar(count, items.length)}</div>
-      <button class="btn btn-sm sidebar-toggle">☰ Sommaire</button>
+      <div class="side-progress"><strong>${title}</strong><div class="bar-wrap">${progressBar(count, items.length)}</div>
+      <button class="btn btn-sm sidebar-toggle" aria-expanded="false">☰ Liste</button></div>
       <div class="sidebar-list">${groups}</div></aside>`;
   }
   function bindSidebar() {
     const sb = $('.sidebar'), btn = $('.sidebar-toggle');
-    if (sb && btn) btn.addEventListener('click', () => sb.classList.toggle('open'));
+    if (sb && btn) btn.addEventListener('click', () => { const o = sb.classList.toggle('open'); btn.setAttribute('aria-expanded', String(o)); });
   }
 
-  /* ---------- Apprendre ---------- */
+  /* ---------- Leçons ---------- */
   function renderLearn(id) {
-    const lesson = LESSONS.find((l) => l.id === id) || LESSONS.find((l) => !doneSet('lessons').has(l.id)) || LESSONS[0];
-    if (lesson.id !== id) { history.replaceState(null, '', '#apprendre/' + lesson.id); }
+    const lesson = LESSONS.find((l) => l.id === id) || nextLesson();
+    if (lesson.id !== id) history.replaceState(null, '', '#apprendre/' + lesson.id);
     const idx = LESSONS.indexOf(lesson);
     const prev = LESSONS[idx - 1], next = LESSONS[idx + 1];
     const isDone = doneSet('lessons').has(lesson.id);
+    const usesNotes = (code) => /note\(/.test(code);
 
     view.innerHTML = `<div class="container learn">
-      ${sidebar(LESSONS, 'lessons', 'apprendre', lesson.id, 'Ta progression')}
+      ${sidebar(LESSONS, 'lessons', 'apprendre', lesson.id, 'Leçons')}
       <article class="lesson fade-in">
         <header class="lesson-head">
-          <div class="lesson-meta">${badge(lesson.level)}<span>Leçon ${idx + 1}/${LESSONS.length}</span><span>· ⏱ ${lesson.minutes} min</span></div>
+          <div class="lesson-meta">${badge(lesson.level)}<span>Leçon ${idx + 1} sur ${LESSONS.length}</span><span>· ⏱ ${lesson.minutes} min</span></div>
           <h1>${esc(lesson.title)}</h1>
-          <p class="muted" style="margin:0">${esc(lesson.summary)}</p>
+          <p class="muted" style="margin:0;font-size:1.08rem">${esc(lesson.summary)}</p>
         </header>
         <div class="lesson-blocks"></div>
         <nav class="lesson-nav">
-          ${prev ? `<a class="btn btn-ghost" href="#apprendre/${prev.id}">← ${esc(prev.title)}</a>` : '<span></span>'}
+          ${prev ? `<a class="btn btn-ghost" href="#apprendre/${prev.id}">← Leçon précédente</a>` : '<span></span>'}
           <div style="display:flex;gap:10px;flex-wrap:wrap">
-            <button class="btn ${isDone ? 'btn-good' : ''}" id="mark-done">${isDone ? '✓ Terminée' : 'Marquer comme terminée'}</button>
-            ${next ? `<a class="btn btn-primary" id="next-lesson" href="#apprendre/${next.id}">${esc(next.title)} →</a>` : `<a class="btn btn-primary" id="next-lesson" href="#exercices">Passer aux exercices →</a>`}
+            <button class="btn ${isDone ? 'btn-good' : ''}" id="mark-done">${isDone ? '✓ Leçon finie' : '✓ J\'ai fini'}</button>
+            ${next ? `<a class="btn btn-primary" id="next-lesson" href="#apprendre/${next.id}">Suivante : ${esc(next.title)} →</a>` : `<a class="btn btn-primary" id="next-lesson" href="#exercices">Place aux défis ! →</a>`}
           </div>
         </nav>
       </article></div>`;
@@ -385,8 +596,8 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
     const wrap = $('.lesson-blocks');
     lesson.blocks.forEach((b) => {
       if (b.type === 'text') wrap.appendChild(el(`<div class="prose">${b.html}</div>`));
-      else if (b.type === 'tip') wrap.appendChild(el(`<div class="tip"><div>${b.html}</div></div>`));
-      else if (b.type === 'code') wrap.appendChild(createEditor(b.code).root);
+      else if (b.type === 'tip') wrap.appendChild(el(bip(b.html)));
+      else if (b.type === 'code') wrap.appendChild(createEditor(b.code, { notes: usesNotes(b.code) && !/s\(/.test(b.code) }).root);
       else if (b.type === 'sounds') {
         const pads = el(`<div class="sound-pads">${b.items.map(([n, l]) => `<button class="pad" data-s="${n}"><strong>${n}</strong><span>${l}</span></button>`).join('')}</div>`);
         pads.addEventListener('click', (e) => {
@@ -397,13 +608,14 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
         wrap.appendChild(pads);
       }
     });
+    addGlossary(wrap);
 
-    $('#mark-done').addEventListener('click', () => { markDone('lessons', lesson.id); toast('Leçon terminée, bravo ! 🎉'); renderLearn(lesson.id); });
+    $('#mark-done').addEventListener('click', () => { markDone('lessons', lesson.id); toast('Leçon finie, bravo ! 🎉'); renderLearn(lesson.id); });
     $('#next-lesson').addEventListener('click', () => markDone('lessons', lesson.id));
     bindSidebar();
   }
 
-  /* ---------- Exercices ---------- */
+  /* ---------- Défis ---------- */
   let exFilter = 'tous';
   function renderExercises(id) {
     if (id) return renderExercise(id);
@@ -411,9 +623,9 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
     const list = EXERCISES.filter((e) => exFilter === 'tous' || e.level === exFilter);
     view.innerHTML = `<div class="container">
       <div class="page-head fade-in">
-        <div class="eyebrow">Pratique</div>
-        <h1 class="section-title">Exercices</h1>
-        <p class="section-sub">Chaque défi est vérifié automatiquement : le site analyse ce que joue ton code. Coincé ? Demande un indice, ou la solution.</p>
+        <div class="eyebrow">À toi de jouer</div>
+        <h1 class="section-title">Défis</h1>
+        <p class="section-sub">Pulse écoute ta musique et te dit si le défi est réussi. Coincé ? Demande un indice à Bip.</p>
         <div style="max-width:420px;margin-bottom:24px">${progressBar(EXERCISES.filter((e) => de.has(e.id)).length, EXERCISES.length)}</div>
         <div class="chips" id="ex-filters">
           <button class="chip ${exFilter === 'tous' ? 'on' : ''}" data-f="tous">Tous</button>
@@ -422,7 +634,7 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
       </div>
       <div class="ex-grid section" style="padding-top:24px">
         ${list.map((e) => `<a class="card ex-card ${de.has(e.id) ? 'done' : ''}" href="#exercices/${e.id}">
-          <span class="ex-num">#${String(EXERCISES.indexOf(e) + 1).padStart(2, '0')}</span> ${badge(e.level)}
+          <span class="ex-num">Défi ${EXERCISES.indexOf(e) + 1}</span> ${badge(e.level)}
           <h3>${esc(e.title)}</h3><p>${e.goal}</p></a>`).join('')}
       </div></div>`;
     $('#ex-filters').addEventListener('click', (e) => {
@@ -435,147 +647,208 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
     const ex = EXERCISES.find((e) => e.id === id);
     if (!ex) { location.hash = '#exercices'; return; }
     const idx = EXERCISES.indexOf(ex), next = EXERCISES[idx + 1];
+    let helped = false;
     view.innerHTML = `<div class="container learn">
-      ${sidebar(EXERCISES, 'exercises', 'exercices', ex.id, 'Défis réussis')}
+      ${sidebar(EXERCISES, 'exercises', 'exercices', ex.id, 'Défis')}
       <article class="lesson fade-in">
         <header class="lesson-head">
-          <div class="lesson-meta">${badge(ex.level)}<span>Exercice ${idx + 1}/${EXERCISES.length}</span></div>
+          <div class="lesson-meta">${badge(ex.level)}<span>Défi ${idx + 1} sur ${EXERCISES.length}</span></div>
           <h1>${esc(ex.title)}</h1>
         </header>
-        <div class="ex-goal"><strong>🎯 Objectif</strong>${ex.goal}</div>
+        <div class="ex-goal"><strong>🎯 Ta mission</strong><span id="ex-goal-text">${ex.goal}</span></div>
         <div id="ex-editor"></div>
         <div class="ex-actions">
-          <button class="btn btn-primary" id="ex-check">✓ Vérifier</button>
-          <button class="btn" id="ex-hint">💡 Indice</button>
-          <button class="btn btn-ghost" id="ex-sol">👀 Voir la solution</button>
+          <button class="btn btn-primary btn-big" id="ex-check">✓ Vérifier</button>
+          <button class="btn" id="ex-hint">💡 Un indice</button>
+          <button class="btn btn-ghost" id="ex-sol">👀 La solution</button>
         </div>
-        <div class="ex-feedback" id="ex-fb"></div>
-        <div class="ex-hint" id="ex-hint-box" hidden>💡 ${ex.hint}</div>
+        <div class="ex-feedback" id="ex-fb" role="status"></div>
+        <div id="ex-hint-box" hidden>${bip(ex.hint)}</div>
         <nav class="lesson-nav">
-          <a class="btn btn-ghost" href="#exercices">← Tous les exercices</a>
-          ${next ? `<a class="btn" href="#exercices/${next.id}">Suivant : ${esc(next.title)} →</a>` : '<a class="btn" href="#studio">Direction le studio →</a>'}
+          <a class="btn btn-ghost" href="#exercices">← Tous les défis</a>
+          ${next ? `<a class="btn" href="#exercices/${next.id}">Défi suivant →</a>` : '<a class="btn" href="#studio">Direction le studio →</a>'}
         </nav>
       </article></div>`;
+    addGlossary($('.ex-goal'));
 
     const draftKey = 'draft:' + ex.id;
-    const ed = createEditor(store.get(draftKey, ex.starter), {
-      onChange: (c) => store.set(draftKey, c),
-      onRun: (e) => check(e),
-    });
+    const notes = /note\(/.test(ex.starter) && !/s\(/.test(ex.starter);
+    const ed = createEditor(store.get(draftKey, ex.starter), { notes, onChange: (c) => store.set(draftKey, c), onRun: (e) => check(e) });
+    // le bouton ↺ revient au code de départ du défi, pas au brouillon
+    $('.ed-reset', ed.root).addEventListener('click', () => ed.setCode(ex.starter));
     $('#ex-editor').appendChild(ed.root);
     const fb = $('#ex-fb');
 
     function check(edi) {
       const r = playEditor(edi);
-      if (!r.ok) { fb.className = 'ex-feedback show ko'; fb.innerHTML = '⚠ Corrige d\'abord l\'erreur dans le code.'; return; }
+      if (!r.ok) { fb.className = 'ex-feedback show ko'; fb.textContent = 'Il y a une erreur dans le code : lis le message de Bip juste au-dessus.'; return; }
       let res;
       try { res = ex.check(r.tracks, H); } catch (e) { res = { ok: false, msg: 'Impossible de vérifier : ' + e.message }; }
       if (res.ok) {
         const first = !doneSet('exercises').has(ex.id);
+        if (first && !helped) bump('noHelpWins');
         markDone('exercises', ex.id);
         fb.className = 'ex-feedback show ok';
-        fb.innerHTML = `<strong>🎉 Réussi !</strong> Écoute ton œuvre… ${next ? `<a href="#exercices/${next.id}">Exercice suivant →</a>` : 'Tu as terminé tous les exercices !'}`;
+        fb.innerHTML = `<strong>🎉 Bravo, défi réussi !</strong> Écoute ce que tu as créé… ${next ? `<a href="#exercices/${next.id}">Défi suivant →</a>` : 'Tu as réussi tous les défis !'}`;
         if (first) { confetti(); $$('.side-link.active').forEach((a) => { a.classList.add('done'); $('.check', a).textContent = '✓'; }); }
       } else {
         fb.className = 'ex-feedback show ko';
-        fb.innerHTML = `<strong>Pas encore…</strong> ${esc(res.msg)}`;
+        fb.innerHTML = `<strong>Presque !</strong> ${esc(res.msg)}`;
       }
     }
     $('#ex-check').addEventListener('click', () => check(ed));
-    $('#ex-hint').addEventListener('click', () => { $('#ex-hint-box').hidden = false; });
+    $('#ex-hint').addEventListener('click', () => { helped = true; $('#ex-hint-box').hidden = false; });
     $('#ex-sol').addEventListener('click', () => {
-      if (!confirm('Afficher la solution ? Ton code actuel sera remplacé.')) return;
-      ed.setCode(ex.solution); ed.msg('Solution chargée — appuie sur Vérifier pour l\'écouter.', 'ok');
+      confirmSheet('👀 Voir la solution ?', 'Ton code sera remplacé par la solution. Tu peux d\'abord essayer l\'indice 💡 !', 'Oui, montre-moi', () => {
+        helped = true;
+        ed.setCode(ex.solution); ed.msg('Voici la solution. Appuie sur ✓ Vérifier pour l\'écouter, puis essaie de la changer !', 'ok');
+      });
     });
     bindSidebar();
   }
 
+  /* ---------- Badges ---------- */
+  function renderBadges() {
+    const got = gotBadges();
+    const n = Object.keys(got).length;
+    view.innerHTML = `<div class="container">
+      <div class="page-head fade-in">
+        <div class="eyebrow">Ta collection</div>
+        <h1 class="section-title"><span data-avatar>${settings.avatar}</span> ${settings.name ? 'Les badges de ' + esc(settings.name) : 'Mes badges'}</h1>
+        <p class="section-sub">Tu en as gagné <strong>${n}</strong> sur ${BADGES.length}. Les badges gris sont encore à gagner : lis comment les débloquer !</p>
+        <div style="max-width:420px;margin-bottom:12px">${progressBar(n, BADGES.length)}</div>
+        <button class="btn btn-sm" id="edit-profile">⚙️ Changer mon avatar ou mon surnom</button>
+      </div>
+      <div class="badge-grid section" style="padding-top:24px">
+        ${BADGES.map((b) => `<div class="medal ${got[b.id] ? 'got' : 'locked'}" style="--c:${b.color}">
+          <div class="medal-icon" aria-hidden="true">${b.icon}</div>
+          <h3>${esc(b.title)}</h3><p>${esc(b.desc)}</p>
+          ${got[b.id] ? `<span class="medal-date">Gagné le ${new Date(got[b.id]).toLocaleDateString('fr-FR')}</span>` : '<span class="medal-date" style="color:var(--muted)">🔒 À gagner</span>'}
+        </div>`).join('')}
+      </div></div>`;
+    $('#edit-profile').addEventListener('click', openSettings);
+  }
+
   /* ---------- Matériel ---------- */
-  const gearState = { level: 'tous', cat: 'tous', max: 3000 };
+  const gearState = { level: 'tous', cat: 'tous', max: 3000, all: false };
   function renderGear() {
     const priceOf = (n) => (GEAR.find((g) => g.name === n) || { price: 0 }).price;
     view.innerHTML = `<div class="container">
       <div class="page-head fade-in">
         <div class="eyebrow">S'équiper</div>
         <h1 class="section-title">Choisir son matériel</h1>
-        <p class="section-sub">Bonne nouvelle : pour commencer, <strong>ton ordinateur et un casque suffisent</strong>. Ensuite, chaque pièce ajoute du confort, du contrôle ou du son. Voici comment tout s'assemble.</p>
+        <p class="section-sub">Bonne nouvelle : pour commencer, <strong>un ordinateur ou une tablette et un casque suffisent</strong>. Le reste, c'est pour aller plus loin.</p>
+        <div class="parents-note"><span style="font-size:1.8rem">👨‍👩‍👧</span><div><strong>Pour les parents</strong><br><span class="muted">Pulse fonctionne sans rien acheter. Les prix ci-dessous sont indicatifs (neuf) ; l'occasion est une très bonne option. Aucun lien de vente : à vous de comparer.</span></div></div>
       </div>
 
       <div class="signal-chain fade-in">
         <div class="node"><b>🎛️</b>Contrôleur<br><small>tes mains</small></div><span class="arrow">→</span>
         <div class="node"><b>💻</b>Ordinateur<br><small>ton code</small></div><span class="arrow">→</span>
-        <div class="node"><b>🔌</b>Interface audio<br><small>son propre</small></div><span class="arrow">→</span>
-        <div class="node"><b>🎚️</b>Table de mixage<br><small>optionnelle</small></div><span class="arrow">→</span>
+        <div class="node"><b>🔌</b>Interface audio<br><small>un son propre</small></div><span class="arrow">→</span>
+        <div class="node"><b>🎚️</b>Table de mixage<br><small>pas obligatoire</small></div><span class="arrow">→</span>
         <div class="node"><b>🎧</b>Écoute<br><small>casque, enceintes</small></div>
       </div>
 
       <section class="section">
-        <h2 class="section-title">4 setups clés en main</h2>
-        <p class="section-sub">Du bricolage à 60 € à la configuration de festival. Clique sur un setup pour filtrer le catalogue à son niveau.</p>
+        <h2 class="section-title">4 équipements tout prêts</h2>
+        <p class="section-sub">Du bricolage à 60 € au studio professionnel. Touche un équipement pour voir le détail de ses pièces.</p>
         <div class="kits">
-          ${KITS.map((k) => `<div class="card kit hoverable" style="--c:${k.color};cursor:pointer" data-level="${k.level}">
+          ${KITS.map((k) => `<div class="card kit hoverable" style="--c:${k.color};cursor:pointer" data-level="${k.level}" role="button" tabindex="0">
             <span class="card-icon">${k.icon}</span><h3>${k.title}</h3>
             <div class="kit-budget">${k.budget}</div><p>${k.desc}</p>
             <ul>${k.items.map((i) => { const g = GEAR.find((x) => x.name === i); return `<li><span>${GEAR_CATS[g.cat].icon}</span>${esc(i)}</li>`; }).join('')}</ul>
-            <div class="kit-total">Total indicatif : <strong>${euro(k.items.reduce((a, i) => a + priceOf(i), 0))}</strong> (hors ordinateur déjà possédé)</div>
+            <div class="kit-total">Total indicatif : <strong>${euro(k.items.reduce((a, i) => a + priceOf(i), 0))}</strong></div>
           </div>`).join('')}
         </div>
       </section>
 
       <section class="section" style="padding-top:0" id="catalogue">
         <h2 class="section-title">Le catalogue</h2>
-        <p class="section-sub">Filtre par niveau, catégorie et budget. Prix neufs indicatifs : pense à l'occasion, le matériel audio se revend très bien.</p>
         <div class="gear-filters">
-          <div><label>Niveau</label><div class="chips" data-k="level" style="margin-top:8px">
+          <div><span class="label">Niveau</span><div class="chips" data-k="level" style="margin-top:8px">
             <button class="chip" data-v="tous">Tous</button>
             ${Object.entries(LEVELS).map(([k, L]) => `<button class="chip" data-v="${k}">${L.icon} ${L.label}</button>`).join('')}
           </div></div>
-          <div><label>Catégorie</label><div class="chips" data-k="cat" style="margin-top:8px">
+          <div><span class="label">Catégorie</span><div class="chips" data-k="cat" style="margin-top:8px">
             <button class="chip" data-v="tous">Tout</button>
             ${Object.entries(GEAR_CATS).map(([k, c]) => `<button class="chip" data-v="${k}">${c.icon} ${c.label}</button>`).join('')}
           </div></div>
-          <div><label for="budget">Budget max par pièce</label><div class="budget-row">
+          <div><label class="label" for="budget">Prix maximum</label><div class="budget-row">
             <input type="range" id="budget" min="0" max="3000" step="10" value="${gearState.max}"><output id="budget-out"></output>
           </div></div>
         </div>
         <div class="gear-grid" id="gear-grid"></div>
+        <div class="more-btn" id="gear-more"></div>
       </section></div>`;
 
-    const grid = $('#gear-grid'), out = $('#budget-out'), range = $('#budget');
+    const grid = $('#gear-grid'), out = $('#budget-out'), range = $('#budget'), more = $('#gear-more');
     function update() {
       $$('.gear-filters .chips').forEach((cs) => $$('.chip', cs).forEach((c) => c.classList.toggle('on', c.dataset.v === gearState[cs.dataset.k])));
-      out.textContent = gearState.max >= 3000 ? 'Illimité' : euro(gearState.max);
+      out.textContent = gearState.max >= 3000 ? 'Sans limite' : euro(gearState.max);
       const list = GEAR
         .filter((g) => (gearState.level === 'tous' || g.level === gearState.level) && (gearState.cat === 'tous' || g.cat === gearState.cat) && (gearState.max >= 3000 || g.price <= gearState.max))
         .sort((a, b) => a.price - b.price);
-      grid.innerHTML = list.length ? list.map((g) => `<div class="card gear hoverable fade-in">
+      const shown = gearState.all ? list : list.slice(0, 9);
+      grid.innerHTML = shown.length ? shown.map((g) => `<div class="card gear">
           <div class="gear-top"><div><div class="gear-cat">${GEAR_CATS[g.cat].icon} ${GEAR_CATS[g.cat].label}</div><h3>${esc(g.name)}</h3></div>
           <div class="gear-price ${g.price === 0 ? 'free' : ''}">${g.price === 0 ? 'Gratuit' : '~' + euro(g.price)}</div></div>
           <div>${badge(g.level)}</div>
           <p>${esc(g.desc)}</p>
           <div class="pc"><ul class="pros">${g.pros.map((p) => `<li>${esc(p)}</li>`).join('')}</ul><ul class="cons">${g.cons.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>
-        </div>`).join('') : '<div class="empty">Aucun équipement ne correspond. Augmente ton budget ou change de filtre.</div>';
+        </div>`).join('') : '<div class="empty">Rien ne correspond. Augmente le prix maximum ou change de filtre.</div>';
+      more.innerHTML = list.length > shown.length ? `<button class="btn">Voir les ${list.length - shown.length} autres</button>` : '';
+      if (more.firstChild) more.firstChild.addEventListener('click', () => { gearState.all = true; update(); });
     }
     $$('.gear-filters .chips').forEach((cs) => cs.addEventListener('click', (e) => {
       const c = e.target.closest('.chip'); if (!c) return;
       gearState[cs.dataset.k] = c.dataset.v; update();
     }));
     range.addEventListener('input', () => { gearState.max = +range.value; update(); });
-    $$('.kit').forEach((k) => k.addEventListener('click', () => {
-      gearState.level = k.dataset.level; gearState.cat = 'tous'; gearState.max = 3000; range.value = 3000; update();
-      $('#catalogue').scrollIntoView({ behavior: 'smooth' });
-    }));
+    $$('.kit').forEach((k) => {
+      const go = () => {
+        gearState.level = k.dataset.level; gearState.cat = 'tous'; gearState.max = 3000; gearState.all = true; range.value = 3000; update();
+        $('#catalogue').scrollIntoView({ behavior: 'smooth' });
+      };
+      k.addEventListener('click', go);
+      k.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    });
     update();
   }
 
   /* ---------- Studio ---------- */
+  function saveWav(blob, name) {
+    if (ANDROID && ANDROID.saveWav) {
+      const fr = new FileReader();
+      fr.onload = () => {
+        let res = '';
+        try { res = ANDROID.saveWav(String(fr.result).split(',')[1], name); } catch (e) { res = ''; }
+        toast(res ? '💾 ' + res : 'Impossible d\'enregistrer le fichier.');
+      };
+      fr.readAsDataURL(blob);
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('💾 Son enregistré : ' + name);
+  }
+  function finishRecording() {
+    const blob = window.Pulse.stopRecording();
+    const b = $('#rec-btn'); if (b) { b.classList.remove('recording'); b.textContent = '⏺ Enregistrer'; }
+    if (!blob) return;
+    const d = new Date(), p = (n) => String(n).padStart(2, '0');
+    saveWav(blob, `pulse-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.wav`);
+    bump('recordings');
+  }
+
   function renderStudio() {
     const saved = store.get('studio', null);
     view.innerHTML = `<div class="container">
       <div class="page-head fade-in">
-        <div class="eyebrow">Jam libre</div>
+        <div class="eyebrow">Jouer librement</div>
         <h1 class="section-title">Studio</h1>
-        <p class="section-sub" style="margin-bottom:0">Ton espace de création. Charge un morceau d'exemple pour t'inspirer, ou pars de zéro. Ton code est sauvegardé automatiquement.</p>
+        <p class="section-sub" style="margin-bottom:0">Ton espace de création. Choisis un morceau pour t'inspirer, ou pars d'une page blanche. Ton code est gardé automatiquement.</p>
       </div>
       <div class="studio">
         <div>
@@ -584,62 +857,109 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
             <button class="chip" data-i="-1">✨ Page blanche</button>
           </div>
           <div id="studio-editor"></div>
+          <div class="studio-tools">
+            <div class="tempo"><label for="tempo">🐢 Vitesse 🐇</label><input type="range" id="tempo" min="60" max="180" step="1"><output id="tempo-out"></output></div>
+            <button class="btn rec-btn" id="rec-btn" title="Enregistrer la musique dans un fichier .wav">⏺ Enregistrer</button>
+          </div>
         </div>
         <aside class="cheat">
           <h3>📋 Aide-mémoire</h3>
-          <p class="muted" style="font-size:.8rem;margin:-6px 0 12px">Clique pour insérer dans le code.</p>
-          <dl>${CHEATSHEET.map(([c, d]) => `<div><dt data-c="${esc(c)}">${esc(c)}</dt><dd>${esc(d)}</dd></div>`).join('')}</dl>
+          <p class="muted" style="font-size:.92rem;margin:-6px 0 12px">Touche une ligne pour l'ajouter à ton code.</p>
+          <dl>${CHEATSHEET.map(([c, d]) => `<div><dt><button data-c="${esc(c)}">${esc(c)}</button></dt><dd>${esc(d)}</dd></div>`).join('')}</dl>
         </aside>
       </div></div>`;
 
-    const ed = createEditor(saved || PRESETS[0].code, { onChange: (c) => store.set('studio', c) });
+    const ed = createEditor(saved || PRESETS[0].code, { onChange: (c) => { store.set('studio', c); syncTempo(); } });
     $('#studio-editor').appendChild(ed.root);
     const ta = $('textarea', ed.root);
+    const tempo = $('#tempo'), tout = $('#tempo-out');
+
+    function codeBpm() { const m = /\bbpm\(\s*(\d+(?:\.\d+)?)\s*\)/.exec(ed.getCode()); return m ? +m[1] : 120; }
+    function syncTempo() { const b = Math.round(codeBpm()); tempo.value = b; tout.textContent = b + ' bpm'; }
+    let tempoTimer;
+    tempo.addEventListener('input', () => {
+      const b = +tempo.value; tout.textContent = b + ' bpm';
+      const c = ed.getCode();
+      ed.setCode(/\bbpm\(\s*[\d.]+\s*\)/.test(c) ? c.replace(/\bbpm\(\s*[\d.]+\s*\)/, `bpm(${b})`) : `bpm(${b})\n${c}`);
+      clearTimeout(tempoTimer);
+      if (activeEditor === ed) tempoTimer = setTimeout(() => ed.play(), 120);
+    });
+    syncTempo();
 
     $('#presets').addEventListener('click', (e) => {
       const c = e.target.closest('.chip'); if (!c) return;
       const i = +c.dataset.i;
       ed.setCode(i < 0 ? '// Ta page blanche. Lance-toi !\nbpm(120)\ns("bd")\n' : PRESETS[i].code);
-      if (i >= 0) ed.play(); else window.Pulse.stop();
+      if (i >= 0) {
+        ed.play();
+        if (!stats.presets.includes(i)) { stats.presets.push(i); store.set('stats', stats); checkBadges(); }
+      } else window.Pulse.stop();
     });
-    $$('.cheat dt').forEach((dt) => dt.addEventListener('click', () => {
-      const snippet = dt.dataset.c;
-      ta.focus();
-      ta.setRangeText(snippet, ta.selectionStart, ta.selectionEnd, 'end');
+    $$('.cheat dt button').forEach((b) => b.addEventListener('click', () => {
+      const snippet = b.dataset.c;
+      const s = document.activeElement === ta ? ta.selectionStart : ta.value.length;
+      ta.setRangeText((s && ta.value[s - 1] !== '\n' && /^[a-z]/.test(snippet) ? '\n' : '') + snippet, s, document.activeElement === ta ? ta.selectionEnd : s, 'end');
       ta.dispatchEvent(new Event('input'));
+      if (!isTouch) ta.focus();
+      toast('Ajouté : ' + snippet);
     }));
+    $('#rec-btn').addEventListener('click', () => {
+      if (window.Pulse.isRecording()) { finishRecording(); return; }
+      if (!window.Pulse.isPlaying()) { const r = ed.play(); if (!r.ok) return; }
+      window.Pulse.startRecording();
+      const b = $('#rec-btn'); b.classList.add('recording'); b.textContent = '⏹ Arrêter l\'enregistrement';
+      toast('⏺ Ça enregistre… appuie à nouveau pour finir.');
+    });
+  }
+
+  /* ---------- À propos / confidentialité ---------- */
+  function renderAbout() {
+    view.innerHTML = `<div class="container" style="max-width:780px">
+      <div class="page-head fade-in"><div class="eyebrow">À propos</div><h1 class="section-title">Pulse et ta vie privée</h1></div>
+      <div class="lesson"><div class="prose">
+        <p><strong>Pulse ne collecte aucune donnée.</strong> Pas de compte, pas de publicité, pas de traceur, pas de statistiques envoyées.</p>
+        <p>Ta progression, tes badges, ton surnom et tes réglages restent uniquement sur cet appareil (dans sa mémoire locale). Tu peux tout effacer à tout moment depuis ⚙️ Réglages.</p>
+        <p>Les sons sont fabriqués en direct par ton appareil : rien n'est téléchargé pendant que tu joues. Les seuls liens vers d'autres sites (dans la leçon « Aller plus loin ») s'ouvrent dans ton navigateur.</p>
+        <p>Pulse est inspiré par <a href="https://strudel.cc" target="_blank" rel="noopener">Strudel</a>, <a href="https://tidalcycles.org" target="_blank" rel="noopener">TidalCycles</a> et la communauté <a href="https://toplap.org" target="_blank" rel="noopener">TOPLAP</a>.</p>
+      </div></div></div>`;
   }
 
   /* =====================================================================
      ROUTEUR
      ===================================================================== */
-  const ROUTES = { accueil: renderHome, apprendre: renderLearn, exercices: renderExercises, materiel: renderGear, studio: renderStudio };
+  const ROUTES = { accueil: renderHome, apprendre: renderLearn, exercices: renderExercises, materiel: renderGear, studio: renderStudio, badges: renderBadges, apropos: renderAbout };
+  const TITLES = { accueil: 'Pulse — Fais de la musique avec du code', apprendre: 'Leçons · Pulse', exercices: 'Défis · Pulse', materiel: 'Matériel · Pulse', studio: 'Studio · Pulse', badges: 'Badges · Pulse', apropos: 'À propos · Pulse' };
   let lastRoute = null;
 
   function router() {
     const [name, arg] = location.hash.replace(/^#/, '').split('/');
     const r = ROUTES[name] ? name : 'accueil';
-    // changer de page coupe la musique (l'éditeur qui la jouait disparaît)
     if (window.Pulse.isPlaying()) window.Pulse.stop();
     activeEditor = null;
+    closeTerm();
+    $$('.sheet-back').forEach((n) => n.remove());
     ROUTES[r](arg);
-    $$('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.route === r));
-    $('.nav').classList.remove('open');
-    $('.menu-btn').setAttribute('aria-expanded', 'false');
+    $$('.nav a, .tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.route === r));
     const key = r + '/' + (arg || '');
     if (key !== lastRoute) window.scrollTo({ top: 0, behavior: 'instant' });
     lastRoute = key;
-    document.title = { accueil: 'Pulse — Apprendre le live coding', apprendre: 'Apprendre · Pulse', exercices: 'Exercices · Pulse', materiel: 'Matériel · Pulse', studio: 'Studio · Pulse' }[r];
+    document.title = TITLES[r];
+    setTimeout(showNextBadge, 400);
   }
 
   window.addEventListener('hashchange', router);
   $('#global-stop').addEventListener('click', () => window.Pulse.stop());
-  $('.menu-btn').addEventListener('click', () => {
-    const open = $('.nav').classList.toggle('open');
-    $('.menu-btn').setAttribute('aria-expanded', String(open));
-  });
+  $('#settings-btn').addEventListener('click', openSettings);
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === '.') { e.preventDefault(); window.Pulse.stop(); }
+    if (e.key === 'Escape') closeTerm();
   });
+  // l'appli Android appelle ceci quand elle passe en arrière-plan
+  window.PulseApp = { pause: () => { if (window.Pulse.isRecording()) finishRecording(); window.Pulse.stop(); } };
+
+  applySettings();
+  updateStarCount();
+  requestAnimationFrame(drawViz);
   router();
+  checkBadges();
 })();

@@ -1,0 +1,67 @@
+// Fabrique android/play/build/outputs/bundle/release/pulse-play-release.aab
+// Même code Java (android/src) et même site (index.html, css/, js/, fonts/) que l'APK.
+plugins {
+    id 'com.android.application' version '8.13.0'
+}
+
+def site = rootDir.parentFile.parentFile          // racine du dépôt
+def www = layout.buildDirectory.dir('gen/assets/www')
+def genRes = layout.buildDirectory.dir('gen/res')
+
+tasks.register('copySite', Copy) {
+    from(site) { include 'index.html', 'css/**', 'js/**', 'fonts/**' }
+    into www
+}
+tasks.register('copyIcon', Copy) {
+    from(new File(site, 'android/res/icon.png'))
+    into genRes.map { it.dir('drawable') }
+}
+
+android {
+    namespace 'com.pulse.livecoding'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.pulse.livecoding'
+        minSdk 24
+        targetSdk 36
+        // À garder identiques à VERSION_CODE / VERSION_NAME de android/tools/apkbuild.py
+        versionCode 2
+        versionName '1.1.0'
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile 'src/main/AndroidManifest.xml'
+            java.srcDirs = [new File(site, 'android/src')]
+            assets.srcDirs = [layout.buildDirectory.dir('gen/assets').get().asFile]
+            res.srcDirs = [genRes.get().asFile]
+        }
+    }
+
+    // Clé d'envoi (« upload key ») : jamais dans le dépôt. Fournie par des secrets GitHub
+    // ou des variables d'environnement. Sans elle, le .aab est fabriqué mais non signé.
+    def ks = System.getenv('PULSE_UPLOAD_KEYSTORE')
+    if (ks && new File(ks).exists()) {
+        signingConfigs {
+            upload {
+                storeFile new File(ks)
+                storePassword System.getenv('PULSE_UPLOAD_STOREPASS')
+                keyAlias System.getenv('PULSE_UPLOAD_KEYALIAS')
+                keyPassword System.getenv('PULSE_UPLOAD_KEYPASS') ?: System.getenv('PULSE_UPLOAD_STOREPASS')
+            }
+        }
+        buildTypes.release.signingConfig signingConfigs.upload
+    }
+
+    buildTypes {
+        release { minifyEnabled false }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
+
+tasks.named('preBuild') { dependsOn 'copySite', 'copyIcon' }

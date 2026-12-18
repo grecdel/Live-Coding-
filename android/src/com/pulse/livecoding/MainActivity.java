@@ -1,22 +1,35 @@
 package com.pulse.livecoding;
 
 import android.app.Activity;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.res.AssetManager;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.view.View;
 import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -25,10 +38,16 @@ import java.util.Map;
  * Les fichiers du site sont servis depuis les assets sous une origine https
  * locale (https://pulse.local/), ce qui permet au localStorage (progression)
  * et à Web Audio de fonctionner comme dans un navigateur.
+ *
+ * Le site parle à l'appli par l'objet JavaScript « PulseAndroid » :
+ *  - saveWav(base64, nom) : range un enregistrement .wav dans Téléchargements ;
+ *  - setDarkBars(sombre)  : accorde les barres du téléphone au thème clair/sombre.
  */
 public class MainActivity extends Activity {
     private static final String HOST = "pulse.local";
     private static final String START_URL = "https://" + HOST + "/index.html";
+    private static final int DARK = Color.rgb(11, 11, 20);
+    private static final int LIGHT = Color.rgb(247, 246, 252);
     private static final Map<String, String> MIME = new HashMap<>();
     static {
         MIME.put("html", "text/html");
@@ -42,18 +61,37 @@ public class MainActivity extends Activity {
     }
 
     private WebView web;
+    private FrameLayout root;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        Window w = getWindow();
-        w.setStatusBarColor(Color.rgb(11, 11, 20));
-        w.setNavigationBarColor(Color.rgb(11, 11, 20));
 
+        // Android 15+ dessine l'appli sous les barres du téléphone (« bord à bord ») :
+        // on laisse une marge de la taille de ces barres pour ne rien cacher.
+        root = new FrameLayout(this);
+        root.setBackgroundColor(DARK);
         web = new WebView(this);
-        web.setBackgroundColor(Color.rgb(11, 11, 20));
+        web.setBackgroundColor(DARK);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        setContentView(web);
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
+                int l, t, r, b;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    android.graphics.Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                    l = i.left; t = i.top; r = i.right; b = i.bottom;
+                } else {
+                    l = in.getSystemWindowInsetLeft(); t = in.getSystemWindowInsetTop();
+                    r = in.getSystemWindowInsetRight(); b = in.getSystemWindowInsetBottom();
+                }
+                v.setPadding(l, t, r, b);
+                return in;
+            }
+        });
+        setContentView(root);
+        applyBars(true);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -63,6 +101,7 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setTextZoom(100);
+        web.addJavascriptInterface(new Bridge(), "PulseAndroid");
 
         final AssetManager assets = getAssets();
         web.setWebChromeClient(new WebChromeClient());
@@ -99,8 +138,84 @@ public class MainActivity extends Activity {
             }
         });
 
+        // Bouton / geste « retour » : Android 13+ passe par ce rappel (Android 16 n'appelle plus onBackPressed)
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                new android.window.OnBackInvokedCallback() {
+                    @Override public void onBackInvoked() {
+                        if (web.canGoBack()) web.goBack(); else finish();
+                    }
+                });
+        }
+
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else web.loadUrl(START_URL);
+    }
+
+    /** Couleur du fond et des icônes des barres du téléphone selon le thème. */
+    @SuppressWarnings("deprecation")
+    private void applyBars(boolean dark) {
+        int c = dark ? DARK : LIGHT;
+        root.setBackgroundColor(c);
+        web.setBackgroundColor(c);
+        Window w = getWindow();
+        if (Build.VERSION.SDK_INT < 35) {
+            w.setStatusBarColor(c);
+            w.setNavigationBarColor(c);
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController ic = w.getInsetsController();
+            if (ic != null) {
+                int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                ic.setSystemBarsAppearance(dark ? 0 : light, light);
+            }
+        } else {
+            int f = dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if (!dark && Build.VERSION.SDK_INT >= 26) f |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            w.getDecorView().setSystemUiVisibility(f);
+        }
+    }
+
+    /** Objet visible depuis le site sous le nom « PulseAndroid ». */
+    private class Bridge {
+        @JavascriptInterface
+        public void setDarkBars(final boolean dark) {
+            runOnUiThread(new Runnable() { @Override public void run() { applyBars(dark); } });
+        }
+
+        /** Enregistre un .wav ; renvoie une phrase pour l'utilisateur, ou "" en cas d'échec. */
+        @JavascriptInterface
+        public String saveWav(String base64, String name) {
+            try {
+                byte[] data = Base64.decode(base64, Base64.DEFAULT);
+                String safe = name.replaceAll("[^A-Za-z0-9._-]", "_");
+                if (!safe.endsWith(".wav")) safe += ".wav";
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentResolver cr = getContentResolver();
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.MediaColumns.DISPLAY_NAME, safe);
+                    v.put(MediaStore.MediaColumns.MIME_TYPE, "audio/wav");
+                    v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Pulse");
+                    Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                    if (uri == null) return "";
+                    OutputStream out = cr.openOutputStream(uri);
+                    if (out == null) return "";
+                    try { out.write(data); } finally { out.close(); }
+                    return "Son enregistré dans Téléchargements/Pulse : " + safe;
+                } else {
+                    // Android 7 à 9 : dossier de l'appli, sans demander de permission
+                    File dir = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
+                    if (dir == null) return "";
+                    dir.mkdirs();
+                    FileOutputStream out = new FileOutputStream(new File(dir, safe));
+                    try { out.write(data); } finally { out.close(); }
+                    return "Son enregistré dans Android/data/com.pulse.livecoding/files/Music : " + safe;
+                }
+            } catch (Exception e) {
+                return "";
+            }
+        }
     }
 
     @Override
@@ -118,7 +233,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         // coupe la musique quand l'application passe en arrière-plan
-        web.evaluateJavascript("window.Pulse && Pulse.stop()", null);
+        // (et termine proprement un enregistrement en cours pour ne pas le perdre)
+        web.evaluateJavascript("window.PulseApp ? PulseApp.pause() : (window.Pulse && Pulse.stop())", null);
         super.onPause();
     }
 
