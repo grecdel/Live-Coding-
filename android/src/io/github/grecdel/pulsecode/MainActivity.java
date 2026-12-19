@@ -41,6 +41,7 @@ import java.util.Map;
  *
  * Le site parle à l'appli par l'objet JavaScript « PulseAndroid » :
  *  - saveWav(base64, nom) : range un enregistrement .wav dans Téléchargements ;
+ *  - shareWav()           : ouvre « Partager » (messagerie, mail…) avec le dernier enregistrement ;
  *  - setDarkBars(sombre)  : accorde les barres du téléphone au thème clair/sombre.
  */
 public class MainActivity extends Activity {
@@ -62,6 +63,7 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private FrameLayout root;
+    private Uri lastWav; // dernier enregistrement, pour le bouton « Envoyer »
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -202,6 +204,7 @@ public class MainActivity extends Activity {
                     OutputStream out = cr.openOutputStream(uri);
                     if (out == null) return "";
                     try { out.write(data); } finally { out.close(); }
+                    lastWav = uri;
                     return "Son enregistré dans Téléchargements/Pulse : " + safe;
                 } else {
                     // Android 7 à 9 : dossier de l'appli, sans demander de permission
@@ -210,11 +213,30 @@ public class MainActivity extends Activity {
                     dir.mkdirs();
                     FileOutputStream out = new FileOutputStream(new File(dir, safe));
                     try { out.write(data); } finally { out.close(); }
+                    lastWav = null; // Android 7 à 9 : partage impossible sans composant en plus
                     return "Son enregistré dans Android/data/io.github.grecdel.pulsecode/files/Music : " + safe;
                 }
             } catch (Exception e) {
                 return "";
             }
+        }
+
+        @JavascriptInterface
+        public boolean shareWav() {
+            final Uri u = lastWav;
+            if (u == null) return false;
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        Intent send = new Intent(Intent.ACTION_SEND);
+                        send.setType("audio/wav");
+                        send.putExtra(Intent.EXTRA_STREAM, u);
+                        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(Intent.createChooser(send, "Envoyer ma musique"));
+                    } catch (Exception e) { /* aucune appli pour partager */ }
+                }
+            });
+            return true;
         }
     }
 

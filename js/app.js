@@ -1064,12 +1064,14 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
 
   /* ---------- Studio ---------- */
   function saveWav(blob, name) {
+    let where = 'Le fichier est dans ton dossier Téléchargements.';
     if (ANDROID && ANDROID.saveWav) {
       const fr = new FileReader();
       fr.onload = () => {
         let res = '';
         try { res = ANDROID.saveWav(String(fr.result).split(',')[1], name); } catch (e) { res = ''; }
-        toast(res ? '💾 ' + res : 'Impossible d\'enregistrer le fichier.');
+        if (!res) { toast('Impossible d\'enregistrer le fichier.'); return; }
+        recordedSheet(blob, name, res.replace(/ : .*$/, '').replace('Son enregistré dans', 'Le fichier est dans') + '.');
       };
       fr.readAsDataURL(blob);
       return;
@@ -1078,7 +1080,28 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
     a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    toast('💾 Ta musique est enregistrée dans le dossier Téléchargements : ' + name);
+    recordedSheet(blob, name, where);
+  }
+  // Après l'enregistrement : réécouter, et envoyer à quelqu'un
+  function recordedSheet(blob, name, where) {
+    if (closeBadge) closeBadge();
+    let file = null;
+    try { file = new File([blob], name, { type: 'audio/wav' }); } catch (e) { /* vieux navigateur */ }
+    const canAndroid = !!(ANDROID && ANDROID.shareWav);
+    const canWeb = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+    const url = URL.createObjectURL(blob);
+    const s = openSheet(`<h2>🎉 Ta musique est prête ! <button class="btn-icon" data-close aria-label="Fermer">✕</button></h2>
+      <p>${esc(where)}<br><span class="muted">${esc(name)}</span></p>
+      <audio controls src="${url}" style="width:100%;margin:8px 0 14px"></audio>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end">
+        ${canAndroid || canWeb ? '<button class="btn btn-primary" data-share>📤 Envoyer à quelqu\'un</button>' : ''}
+        <button class="btn" data-close>OK</button></div>`, 'Ta musique est prête');
+    const old = s.close; s.close = () => { URL.revokeObjectURL(url); old(); };
+    const sh = $('[data-share]', s);
+    if (sh) sh.addEventListener('click', async () => {
+      if (canAndroid) { try { if (!ANDROID.shareWav()) toast('Partage impossible sur ce téléphone.'); } catch (e) { toast('Partage impossible.'); } return; }
+      try { await navigator.share({ files: [file], title: 'Ma musique Pulse Code' }); } catch (e) { /* annulé */ }
+    });
   }
   function finishRecording() {
     const blob = window.Pulse.stopRecording();
@@ -1122,6 +1145,11 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
     $('#studio-editor').appendChild(ed.root);
     const ta = $('textarea', ed.root);
     const tempo = $('#tempo'), tout = $('#tempo-out');
+    // retour au Studio pendant que sa musique joue encore : on rebranche l'éditeur
+    if (window.Pulse.isPlaying() && window.Pulse.getTracks().length) {
+      const t0 = window.Pulse.getTracks()[0];
+      ed.gen = t0.gen; ed.playedCode = ed.getCode(); activeEditor = ed; ed.setActive(true);
+    }
 
     // c'est le dernier bpm(…) du code qui compte
     function codeBpm() { const m = [...ed.getCode().matchAll(/\bbpm\(\s*(\d+(?:\.\d+)?)\s*\)/g)].pop(); return m ? +m[1] : 120; }
@@ -1643,11 +1671,17 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
   const ROUTES = { accueil: renderHome, apprendre: renderLearn, exercices: renderExercises, materiel: renderGear, studio: renderStudio, badges: renderBadges, apropos: renderAbout };
   const TITLES = { accueil: 'Pulse — Fais de la musique avec du code', apprendre: 'Leçons · Pulse', exercices: 'Défis · Pulse', materiel: 'Matériel · Pulse', studio: 'Studio · Pulse', badges: 'Badges · Pulse', apropos: 'À propos · Pulse' };
   let lastRoute = null;
+  let bgStudio = false; // la musique du Studio continue pendant qu'on regarde une autre page
 
   function router() {
     const [name, arg] = location.hash.replace(/^#/, '').split('/');
     const r = ROUTES[name] ? name : 'accueil';
-    if (window.Pulse.isPlaying()) window.Pulse.stop();
+    // la musique continue sur les pages sans code (badges, matériel, à propos) ; ■ en haut l'arrête
+    const quiet = ['badges', 'materiel', 'apropos'].includes(r);
+    if (quiet && lastRoute && lastRoute.startsWith('studio/') && window.Pulse.isPlaying()) bgStudio = true;
+    else if (!quiet && !(r === 'studio' && bgStudio)) bgStudio = false;
+    if (window.Pulse.isPlaying() && !quiet && !(r === 'studio' && bgStudio)) window.Pulse.stop();
+    if (r === 'studio') bgStudio = false;
     if (closeStage) closeStage();
     activeEditor = null;
     closeTerm();

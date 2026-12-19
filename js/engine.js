@@ -300,7 +300,14 @@
     limiter.threshold.value = -6; limiter.knee.value = 0; limiter.ratio.value = 20;
     limiter.attack.value = 0.001; limiter.release.value = 0.15;
     const safe = ctx.createGain(); safe.gain.value = 0.85;
-    comp.connect(limiter); limiter.connect(safe); safe.connect(analyser); analyser.connect(ctx.destination);
+    // dernier filet : au-delà de 0,8 la courbe s'arrondit, le son ne dépasse jamais le maximum
+    const clip = ctx.createWaveShaper(), N = 2048, curve = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const x = (i / (N - 1)) * 2 - 1, a = Math.abs(x);
+      curve[i] = a <= 0.8 ? x : Math.sign(x) * (0.8 + 0.18 * Math.tanh((a - 0.8) / 0.18));
+    }
+    clip.curve = curve;
+    comp.connect(limiter); limiter.connect(safe); safe.connect(clip); clip.connect(analyser); analyser.connect(ctx.destination);
 
     delayIn = ctx.createGain();
     delayNode = ctx.createDelay(2);

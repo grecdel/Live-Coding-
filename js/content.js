@@ -614,6 +614,15 @@ note("<c3 a2 f2 g2>*4").wave("tri").gain(0.6)` },
     ['MIDI', 'Un langage que les instruments électroniques utilisent pour se parler.'],
     ['Hz', 'Hertz : nombre de vibrations par seconde. Plus il y en a, plus le son est aigu.'],
     ['méthode', 'Un réglage qu\'on colle à une piste avec un point, comme .gain(0.5).'],
+    ['triolet', 'Trois notes jouées dans la place de deux : ça donne un rythme qui « roule ».'],
+    ['tête de lecture', 'La ligne qui avance sur le dessin des sons : elle montre ce qui joue maintenant.'],
+    ['notation anglo-saxonne', 'Les notes écrites avec des lettres : c = do, d = ré, e = mi, f = fa, g = sol, a = la, b = si.'],
+    ['bémol', 'Une note un demi-ton plus bas (la touche noire juste à gauche au piano). On l\'écrit b : eb3 = mi bémol.'],
+    ['dièse', 'Une note un demi-ton plus haut (la touche noire juste à droite au piano). On l\'écrit # : c#3 = do dièse.'],
+    ['réverb', 'L\'effet « grande salle » : le son résonne comme dans une église ou un gymnase.'],
+    ['compresseur', 'Il adoucit les sons trop forts pour que le volume reste plus régulier.'],
+    ['égaliseur', 'Il règle séparément les graves, les médiums et les aigus du son.'],
+    ['mixage', 'Régler le volume et la place de chaque piste pour que tout s\'entende bien ensemble.'],
   ];
 
   const LEVEL_KIDS = {
