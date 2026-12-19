@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.content.res.AssetManager;
 import android.graphics.Color;
 import android.net.Uri;
@@ -42,7 +43,9 @@ import java.util.Map;
  * Le site parle à l'appli par l'objet JavaScript « PulseAndroid » :
  *  - saveWav(base64, nom) : range un enregistrement .wav dans Téléchargements ;
  *  - shareWav()           : ouvre « Partager » (messagerie, mail…) avec le dernier enregistrement ;
- *  - setDarkBars(sombre)  : accorde les barres du téléphone au thème clair/sombre.
+ *  - setDarkBars(sombre)  : accorde les barres du téléphone au thème clair/sombre ;
+ *  - appInfo()            : version installée et « installée par Google Play ? » (pour les mises à jour) ;
+ *  - openUpdate(lien)     : ouvre le téléchargement de la nouvelle version (seulement nos liens officiels).
  */
 public class MainActivity extends Activity {
     private static final String HOST = "pulse.local";
@@ -219,6 +222,31 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return "";
             }
+        }
+
+        @JavascriptInterface
+        public String appInfo() {
+            try {
+                PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+                String inst = null;
+                try { inst = getPackageManager().getInstallerPackageName(getPackageName()); } catch (Exception e) { /* inconnu */ }
+                boolean store = "com.android.vending".equals(inst);
+                return "{\"version\":\"" + pi.versionName + "\",\"code\":" + pi.versionCode + ",\"store\":" + store + "}";
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public boolean openUpdate(final String url) {
+            // seulement la page officielle de Pulse Code : jamais un lien venu d'ailleurs
+            if (url == null || !url.startsWith("https://github.com/grecdel/Live-Coding-/")) return false;
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception e) { /* pas de navigateur */ }
+                }
+            });
+            return true;
         }
 
         @JavascriptInterface

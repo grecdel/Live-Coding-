@@ -23,6 +23,9 @@ fetch "$M/com/android/tools/build/apksig/2.3.0/apksig-2.3.0.jar" "$APKSIG"
 
 rm -rf "$BUILD"; mkdir -p "$BUILD/classes" "$BUILD/tools" "$BUILD/www" "$DIST"
 
+echo "• Version"
+python3 "$HERE/tools/version.py" || exit 1
+
 echo "• Compilation Java"
 javac -nowarn -Xlint:-deprecation --release 8 -cp "$ANDROID_ALL" -d "$BUILD/classes" $(find "$HERE/src" -name '*.java') 2>&1 | grep -v "^Picked up\|warning: \[options\]\|^1 warning" || true
 java -cp "$DX" com.android.dx.command.Main --dex --min-sdk-version=24 --output="$BUILD/classes.dex" "$BUILD/classes"

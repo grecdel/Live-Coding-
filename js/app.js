@@ -64,7 +64,7 @@
 
   /* ---------- réglages ---------- */
   const AV = window.PulseAvatars; // nos propres personnages (js/avatars.js)
-  const settings = Object.assign({ theme: 'auto', size: 'normal', volume: 0.7, name: '', avatar: 'bip', toolsMode: 'progress' }, store.get('settings', {}));
+  const settings = Object.assign({ theme: 'auto', size: 'normal', volume: 0.7, name: '', avatar: 'bip', toolsMode: 'progress', autoUpdate: 'on' }, store.get('settings', {}));
   settings.avatar = AV.fix(settings.avatar); // ancien avatar émoticône → personnage Pulse
   function applySettings() {
     const root = document.documentElement;
@@ -157,6 +157,11 @@
       <div class="row"><span class="label">Les outils du code</span>${seg('toolsMode', [['progress', 'Au fil des leçons'], ['all', 'Tous tout de suite']])}
         <small class="muted">« Au fil des leçons » : chaque leçon fait découvrir un nouvel outil.</small></div>
       <div class="row"><label for="set-vol">🔊 Volume</label><input id="set-vol" type="range" min="0" max="1" step="0.05" value="${settings.volume}"></div>
+      <div class="row"><span class="label">Version ${esc(installedVersion())}</span>
+        <div class="upd-btns"><button class="btn btn-sm" id="set-news">✨ Nouveautés</button>
+        ${canCheckUpdates() ? '<button class="btn btn-sm" id="set-check">🔄 Chercher une mise à jour</button>' : ''}</div>
+        ${canCheckUpdates() ? `<div style="margin-top:12px"><span class="label" style="font-weight:600">Chercher tout seul une fois par semaine</span>${seg('autoUpdate', [['on', 'Oui'], ['off', 'Non']])}</div>` : ''}
+        <small class="muted">${canCheckUpdates() ? 'Pulse lit juste un petit fichier sur GitHub pour connaître le dernier numéro de version. Rien n\'est envoyé sur toi.' : (ANDROID ? 'Google Play met Pulse à jour tout seul.' : 'Sur le site, tu as toujours la dernière version.')}</small></div>
       <div class="row"><span class="label">Recommencer</span>
         <button class="btn btn-danger" id="set-reset">🗑️ Effacer ma progression et mes badges</button></div>
       <div class="row"><a href="#materiel" data-close>🎛️ Choisir son matériel</a> · <a href="#apropos" data-close>À propos et confidentialité</a></div>`, 'Réglages');
@@ -167,6 +172,8 @@
       if (g.dataset.key === 'theme') bump('themeChanged');
       if (g.dataset.key === 'toolsMode') { s.close(); router(); toast(b.dataset.v === 'all' ? 'Tous les outils sont là !' : 'Les outils arriveront au fil des leçons.'); }
     }));
+    $('#set-news', s).addEventListener('click', () => { s.close(); showNews(CHANGELOG); });
+    if ($('#set-check', s)) $('#set-check', s).addEventListener('click', () => { s.close(); checkUpdate(true); });
     $('.avatars', s).addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       settings.avatar = b.dataset.av; saveSettings(); updateProfileBits();
@@ -1762,8 +1769,70 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
         <p><strong>Pulse ne collecte aucune donnée.</strong> Pas de compte, pas de publicité, pas de traceur, pas de statistiques envoyées.</p>
         <p>Ta progression, tes badges, ton surnom et tes réglages restent uniquement sur cet appareil (dans sa mémoire locale). Tu peux tout effacer à tout moment depuis ⚙️ Réglages.</p>
         <p>Les sons sont fabriqués en direct par ton appareil : rien n'est téléchargé pendant que tu joues. Les seuls liens vers d'autres sites (dans la leçon « Aller plus loin ») s'ouvrent dans ton navigateur.</p>
+        <p><strong>Mises à jour :</strong> l'appli Android installée sans Google Play regarde au plus une fois par semaine s'il existe une nouvelle version. Elle lit seulement un petit fichier public sur GitHub (le numéro de la dernière version) et n'envoie rien sur toi. Tu peux l'arrêter dans ⚙️ Réglages. Avec Google Play, c'est Google Play qui s'occupe des mises à jour.</p>
         <p>Pulse est inspiré par <a href="https://strudel.cc" target="_blank" rel="noopener">Strudel</a>, <a href="https://tidalcycles.org" target="_blank" rel="noopener">TidalCycles</a> et la communauté <a href="https://toplap.org" target="_blank" rel="noopener">TOPLAP</a>.</p>
       </div></div></div>`;
+  }
+
+  /* =====================================================================
+     NOUVEAUTÉS ET MISES À JOUR
+     - « Nouveautés » : après une mise à jour, une fenêtre dit ce qui a changé (js/changelog.js).
+     - Mise à jour : seulement l'appli Android installée à la main (Google Play met à jour tout seul, le site est
+       toujours à jour). Elle lit version.json sur GitHub (une fois par semaine au plus) et propose de télécharger.
+     ===================================================================== */
+  const CHANGELOG = window.PULSE_CHANGELOG || [];
+  const APP_VERSION = CHANGELOG.length ? CHANGELOG[0].version : '0';
+  const UPDATE_URL = 'https://raw.githubusercontent.com/grecdel/Live-Coding-/main/version.json';
+  const APK_URL = 'https://github.com/grecdel/Live-Coding-/raw/main/android/dist/pulse.apk';
+  function vcmp(a, b) {
+    const x = String(a).split('.').map((n) => parseInt(n, 10) || 0), y = String(b).split('.').map((n) => parseInt(n, 10) || 0);
+    for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
+    return 0;
+  }
+  function androidInfo() { try { return ANDROID && ANDROID.appInfo ? JSON.parse(ANDROID.appInfo()) : null; } catch (e) { return null; } }
+  function canCheckUpdates() { const i = androidInfo(); return !!(i && i.version && !i.store); }
+  function installedVersion() { const i = androidInfo(); return (i && i.version) || APP_VERSION; }
+  const notesHTML = (list) => list.map((v) => `<h3 class="news-v">Version ${esc(v.version)}</h3><ul class="news-list">${v.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`).join('');
+
+  function showNews(list) {
+    if (!list.length) return;
+    openSheet(`<h2>✨ Quoi de neuf ? <button class="btn-icon" data-close aria-label="Fermer">✕</button></h2>
+      ${notesHTML(list)}
+      <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn btn-primary" data-close>Super !</button></div>`, 'Nouveautés');
+  }
+  function maybeShowNews() {
+    const seen = store.get('seenVersion', '');
+    store.set('seenVersion', APP_VERSION);
+    // un tout nouveau joueur n'a pas besoin de la liste des changements
+    const veteran = stats.plays > 0 || doneSet('lessons').size > 0;
+    if (veteran && vcmp(APP_VERSION, seen || '0') > 0) setTimeout(() => showNews(CHANGELOG.filter((v) => vcmp(v.version, seen || '0') > 0).slice(0, 3)), 800);
+  }
+  async function checkUpdate(manual) {
+    if (!canCheckUpdates()) return;
+    if (!manual) {
+      if (settings.autoUpdate === 'off' || !navigator.onLine) return;
+      if (Date.now() - store.get('updateCheck', 0) < 7 * 864e5) return;
+    }
+    store.set('updateCheck', Date.now());
+    if (manual) toast('🔄 Je regarde s\'il existe une nouvelle version…');
+    let info = null;
+    try { const r = await fetch(UPDATE_URL, { cache: 'no-store' }); if (r.ok) info = await r.json(); } catch (e) { /* pas de réseau */ }
+    if (!info || typeof info.version !== 'string') { if (manual) toast('Pas de connexion à internet : réessaie plus tard.'); return; }
+    const mine = installedVersion();
+    if (vcmp(info.version, mine) <= 0) { if (manual) toast('👍 Tu as déjà la dernière version (' + mine + ').'); return; }
+    if (!manual && store.get('skipVersion', '') === info.version) return;
+    const notes = Array.isArray(info.notes) ? info.notes.filter((n) => typeof n === 'string').slice(0, 8) : [];
+    const sh = openSheet(`<h2>🎁 Nouvelle version ${esc(info.version)} <button class="btn-icon" data-close aria-label="Fermer">✕</button></h2>
+      <p>Tu as la version ${esc(mine)}. Voici ce qui change :</p>
+      ${notes.length ? `<ul class="news-list">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+      <p class="muted" style="font-size:.95rem">Ta progression, tes badges et ton code sont gardés. Après le téléchargement, ouvre le fichier pour installer la nouvelle version par-dessus.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end"><button class="btn" data-later>Plus tard</button><button class="btn btn-primary" data-get>📥 Télécharger</button></div>`, 'Nouvelle version');
+    $('[data-later]', sh).addEventListener('click', () => { store.set('skipVersion', info.version); sh.close(); });
+    $('[data-get]', sh).addEventListener('click', () => {
+      sh.close();
+      let ok = false; try { ok = ANDROID.openUpdate(APK_URL); } catch (e) { /* ancienne appli */ }
+      toast(ok ? '📥 Téléchargement lancé : ouvre le fichier quand il est arrivé.' : 'Impossible d\'ouvrir le téléchargement.');
+    });
   }
 
   /* =====================================================================
@@ -1813,4 +1882,6 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
   requestAnimationFrame(drawViz);
   router();
   checkBadges();
+  maybeShowNews();
+  setTimeout(() => checkUpdate(false), 4000);
 })();

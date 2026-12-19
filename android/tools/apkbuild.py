@@ -14,8 +14,8 @@ import sys
 import zipfile
 
 PACKAGE = 'io.github.grecdel.pulsecode'
-VERSION_CODE = 2
-VERSION_NAME = '1.1.0'
+VERSION_CODE = 3
+VERSION_NAME = '1.2.0'
 MIN_SDK = 24
 TARGET_SDK = 36
 APP_LABEL = 'Pulse Code'

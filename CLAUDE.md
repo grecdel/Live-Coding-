@@ -23,6 +23,12 @@ ni build. Langage inspiré de la mini-notation de TidalCycles / Strudel (voir `R
   affiché (table `EMOJI`). Pour une nouvelle émoticône dans un texte, ajouter son dessin ; jamais d'émoji dans le code musical.
 - Avatars maison : `js/avatars.js` (12 créatures musicales en SVG : Bip, Kassi, Boum…), `settings.avatar` = identifiant
   (`bip`…) ; les anciens avatars émoticônes sont convertis tout seuls (`PulseAvatars.fix`).
+- Nouveautés et mises à jour (choix du propriétaire : fenêtre « Nouveautés » + recherche de mise à jour ; pas de
+  téléchargement automatique du contenu) : `js/changelog.js` (1re entrée = version actuelle). `./android/build.sh`
+  vérifie que la version est la même dans `changelog.js`, `apkbuild.py` et `build.gradle`, puis écrit `version.json`
+  (racine du dépôt). L'appli installée sans Google Play lit ce fichier sur GitHub (1 fois/semaine au plus, réglable) et
+  propose de télécharger `android/dist/pulse.apk` ; avec Google Play, c'est Google Play qui met à jour.
+  À chaque nouvelle version : ajouter une entrée en tête de `changelog.js`, monter `versionCode`/`versionName`, reconstruire.
 - Le propriétaire veut que tout reste compréhensible par un enfant de 10 ans : après une grosse nouveauté, faire tester par
   des agents IA qui jouent des enfants (débutant, impatient, musicien). Ce test est un repère de compréhension de base,
   pas une raison de tout infantiliser : un adulte doit aussi s'y retrouver. Garder les vrais mots (cycle, réverb…) mais
