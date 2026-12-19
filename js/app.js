@@ -1016,7 +1016,7 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
       const n = window.Pulse.getTracks().length, col = TRACK_COLORS[h.track % TRACK_COLORS.length];
       const y = laneY(h.track, n);
       ripples.push({ x: playX(), y, r: 6, col, life: 1 });
-      if (h.kind === 'drum' && /^(bd|kick)/.test(h.value)) flash = 1;
+      if (h.kind === 'drum' && /^(bd|kick)/.test(h.value)) { flash = 1; kickJolt = 1; }
       else if (h.kind === 'drum' && /^(sd|cp|rim)/.test(h.value)) flash = Math.max(flash, 0.45);
       if (!reduceMotion) for (let k = 0; k < 7; k++) {
         const a = Math.random() * Math.PI * 2, v = 1.5 + Math.random() * 3.5;
@@ -1040,7 +1040,70 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
     };
     lookBtn.addEventListener('click', () => setLook(look === 'neon' ? 'rainbow' : 'neon'));
     const orbCv = $('.orb', stage), og = orbCv.getContext('2d'), rollCv = $('.rolls', stage), rg2 = rollCv.getContext('2d');
-    let energy = 0, orbPts = null;
+    let energy = 0, kickJolt = 0;
+    // particules de la boule : angles sur la sphère + distance au centre
+    const ORB_N = isTouch ? 260 : 420;
+    const orb = Array.from({ length: ORB_N }, () => {
+      const th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
+      return { x: Math.sin(ph) * Math.cos(th), y: Math.cos(ph), z: Math.sin(ph) * Math.sin(th),
+        r: 0.55 + 0.45 * Math.pow(Math.random(), 0.6), s1: Math.random() * 10, s2: Math.random() * 10, px: null, py: null };
+    });
+    let orbT = 0, orbLast = performance.now();
+    function drawOrb(ow, oh) {
+      const nowMs = performance.now(), dt = Math.min(0.05, (nowMs - orbLast) / 1000); orbLast = nowMs;
+      const speed = (reduceMotion ? 0.25 : 1) * (0.35 + 2.4 * energy + 1.5 * kickJolt);
+      orbT += dt * (0.6 + energy);
+      const cx = ow / 2, cy = oh / 2, R = Math.min(ow, oh) * (0.22 + 0.16 * energy + 0.05 * kickJolt);
+      const rotY = orbT * 0.5, rotX = 0.35 + Math.sin(orbT * 0.23) * 0.25;
+      const cyR = Math.cos(rotY), syR = Math.sin(rotY), cxR = Math.cos(rotX), sxR = Math.sin(rotX);
+      // halo doux au centre
+      const halo = og.createRadialGradient(cx, cy, 0, cx, cy, R * 1.5);
+      halo.addColorStop(0, `rgba(40, 170, 230, ${0.03 + 0.07 * energy})`); halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      og.globalCompositeOperation = 'lighter';
+      og.fillStyle = halo; og.fillRect(0, 0, ow, oh);
+      // 3 tracés selon la profondeur : derrière (pâle), milieu, devant (vif)
+      const paths = [new Path2D(), new Path2D(), new Path2D()];
+      for (const p of orb) {
+        // un courant invisible fait glisser chaque particule sur la sphère (des fils souples, sans pôle où s'entasser)
+        const q = 2.6, ph2 = orbT * 0.8;
+        let fx = Math.sin(p.y * q + ph2 + p.s1 * 0.3) + 0.6 * Math.sin(p.z * q * 1.7 - ph2 * 1.3);
+        let fy = Math.sin(p.z * q - ph2 * 0.9 + p.s2 * 0.3) + 0.6 * Math.sin(p.x * q * 1.7 + ph2 * 1.1);
+        let fz = Math.sin(p.x * q + ph2 * 0.7) + 0.6 * Math.sin(p.y * q * 1.7 - ph2);
+        const dot = fx * p.x + fy * p.y + fz * p.z;
+        fx -= dot * p.x; fy -= dot * p.y; fz -= dot * p.z;           // on reste collé à la sphère
+        const st = dt * speed * 1.1;
+        p.x += fx * st; p.y += fy * st; p.z += fz * st;
+        const len = Math.hypot(p.x, p.y, p.z) || 1; p.x /= len; p.y /= len; p.z /= len;
+        // de temps en temps une particule renaît ailleurs : la boule reste bien ronde
+        if (Math.random() < dt * 0.9) {
+          const th = Math.random() * Math.PI * 2, c = 2 * Math.random() - 1, sn = Math.sqrt(1 - c * c);
+          p.x = sn * Math.cos(th); p.y = c; p.z = sn * Math.sin(th); p.px = null;
+        }
+        const rr = p.r * (1 + 0.08 * Math.sin(orbT * 3 + p.s1 * 2) * (0.3 + energy) + 0.12 * kickJolt * Math.sin(p.s2 * 7));
+        const x = rr * p.x, y = rr * p.y, z = rr * p.z;
+        let x2 = x * cyR + z * syR, z2 = -x * syR + z * cyR;       // rotation autour de l'axe vertical
+        const y2 = y * cxR - z2 * sxR; z2 = y * sxR + z2 * cxR;     // légère inclinaison
+        const k = 1 / (1.9 - z2 * 0.6);
+        const sx = cx + x2 * R * k * 1.9, sy = cy + y2 * R * k * 1.9;
+        if (p.px !== null && Math.abs(sx - p.px) < R * 0.5 && Math.abs(sy - p.py) < R * 0.5) {
+          const layer = z2 < -0.3 ? 0 : z2 < 0.3 ? 1 : 2;
+          paths[layer].moveTo(p.px, p.py); paths[layer].lineTo(sx, sy);
+        }
+        p.px = sx; p.py = sy;
+      }
+      og.lineCap = 'round';
+      const glow = 0.35 + 0.65 * energy;
+      [['#0f5f7a', 0.55, 0.8], ['#1fb4e6', 0.8, 1.1], ['#7fe8ff', 0.95, 1.3]].forEach(([col, al, lw], i) => {
+        og.strokeStyle = col; og.globalAlpha = al * glow; og.lineWidth = lw;
+        og.stroke(paths[i]);
+      });
+      // petit cœur lumineux, flou (pas une bille blanche)
+      const core = og.createRadialGradient(cx, cy, 0, cx, cy, R * 0.45);
+      core.addColorStop(0, `rgba(120, 220, 255, ${0.04 + 0.12 * energy})`); core.addColorStop(1, 'rgba(92, 225, 255, 0)');
+      og.globalAlpha = 1; og.fillStyle = core; og.fillRect(cx - R, cy - R, R * 2, R * 2);
+      og.globalCompositeOperation = 'source-over';
+      kickJolt *= 0.88;
+    }
     const fit = (c) => { const w = c.clientWidth, h = c.clientHeight; if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); } return [w, h]; };
     function drawNeon() {
       const playing = window.Pulse.isPlaying(), tracks = window.Pulse.getTracks();
@@ -1055,31 +1118,13 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
         level = Math.sqrt(sum / (scope.length / 4));
       }
       energy = Math.max(energy * 0.92, Math.min(1, level * 3.2 + flash * 0.6));
-      // L'éclair : une pelote de lignes lumineuses qui gonfle avec le son
+      // La boule d'énergie : des centaines de particules glissent sur une sphère qui tourne,
+      // en laissant des traînées lumineuses (une pelote de fils électriques qui gonfle avec le son)
       const [ow, oh] = fit(orbCv);
       og.setTransform(dpr, 0, 0, dpr, 0, 0);
       og.globalCompositeOperation = 'source-over';
-      og.fillStyle = 'rgba(0, 0, 0, 0.22)'; og.fillRect(0, 0, ow, oh);
-      const cx = ow / 2, cy = oh / 2, R = Math.min(ow, oh) * (0.1 + 0.26 * energy);
-      if (!orbPts) orbPts = Array.from({ length: 5 }, () => ({ a: Math.random() * 6.28, b: Math.random() * 6.28 }));
-      og.globalCompositeOperation = 'lighter';
-      og.strokeStyle = '#5ce1ff'; og.shadowColor = '#22d3ee'; og.shadowBlur = 14; og.lineWidth = 1.2;
-      const tt = performance.now() / 1000;
-      for (const p of orbPts) {
-        og.globalAlpha = 0.35 + 0.5 * energy;
-        og.beginPath();
-        let x = cx, y = cy;
-        for (let k = 0; k < 26; k++) {
-          p.a += (Math.random() - 0.5) * 1.4 * (0.4 + energy);
-          const rr = R * (0.4 + 0.6 * Math.abs(Math.sin(p.b + k * 0.7 + tt)));
-          x = cx + Math.cos(p.a + tt * 0.6) * rr; y = cy + Math.sin(p.a * 1.3 + tt * 0.4) * rr;
-          k ? og.lineTo(x, y) : og.moveTo(x, y);
-        }
-        og.stroke();
-      }
-      og.globalAlpha = 0.25 + 0.6 * energy; og.fillStyle = '#bdf3ff';
-      og.beginPath(); og.arc(cx, cy, 2 + R * 0.12, 0, 6.28); og.fill();
-      og.shadowBlur = 0; og.globalAlpha = 1;
+      og.fillStyle = `rgba(0, 0, 0, ${reduceMotion ? 0.3 : 0.13})`; og.fillRect(0, 0, ow, oh);
+      drawOrb(ow, oh);
       // Les rouleaux de notes : une bande par piste, qui défile sous une ligne fixe
       const [rw, rh] = fit(rollCv);
       rg2.setTransform(dpr, 0, 0, dpr, 0, 0);
