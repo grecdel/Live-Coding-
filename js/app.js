@@ -82,7 +82,8 @@
   }
   function updateStarCount() {
     const n = Object.keys(gotBadges()).length;
-    const s = $('#star-count'); if (s) s.innerHTML = `🏆 ${n}`;
+    const t = window.Content.BADGES.length;
+    const s = $('#star-count'); if (s) { s.innerHTML = `<span aria-hidden="true">🏅</span><span>${n}<small>/${t}</small></span>`; s.setAttribute('aria-label', `Mes badges : ${n} sur ${t}`); }
   }
   // Nouveau badge : une carte qui glisse en bas de l'écran, sans bloquer le jeu
   let badgeShowing = false;
@@ -535,7 +536,7 @@
         <div class="cards cards-4">
           <a class="card" href="#apprendre"><span class="card-icon">🎓</span><h3>Leçons</h3><p>De ton premier « boum » jusqu'à ton premier concert.</p><div class="card-foot">Apprendre →</div></a>
           <a class="card" href="#exercices"><span class="card-icon">🎯</span><h3>Défis</h3><p>${EXERCISES.length} défis musicaux, corrigés tout de suite.</p><div class="card-foot">Relever un défi →</div></a>
-          <a class="card" href="#badges"><span class="card-icon">🏆</span><h3>Badges</h3><p>${nb} sur ${BADGES.length} gagnés. Collectionne-les tous !</p><div class="card-foot">Voir mes badges →</div></a>
+          <a class="card" href="#badges"><span class="card-icon">🏅</span><h3>Badges</h3><p>${nb} sur ${BADGES.length} gagnés. Collectionne-les tous !</p><div class="card-foot">Voir mes badges →</div></a>
           <a class="card" href="#materiel"><span class="card-icon">🎛️</span><h3>Matériel</h3><p>Pour les parents et les grands : de quoi s'équiper, du bricolage au studio.</p><div class="card-foot">Choisir son matériel →</div></a>
         </div>
       </div></section>`;
