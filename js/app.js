@@ -188,7 +188,7 @@
       if (m[1]) out += `<span class="hl-com">${esc(m[1])}</span>`;
       else if (m[2]) out += `<span class="hl-str">${strHtml(m[2], m.index)}</span>`;
       else if (m[3]) out += `<span class="hl-num">${m[3]}</span>`;
-      else if (m[4]) out += `<span class="hl-fn">${esc(m[4])}</span>`;
+      else if (m[4]) out += `<span class="${code[m.index - 1] === '.' ? 'hl-fn hl-meth' : 'hl-fn'}">${esc(m[4])}</span>`;
       last = m.index + m[0].length;
     }
     return out + esc(code.slice(last)) + '\n';
@@ -348,11 +348,11 @@
       const col = TRACK_COLORS[h.track % TRACK_COLORS.length];
       const ms = Math.max(120, Math.min(600, h.dur * 1000));
       if (neonOn && ed.root.closest('.stage')) {
-        // style néon : un fin cadre bleu autour du mot, tant que le son dure
+        // style néon : un fin cadre de la couleur de la piste autour du mot, tant que le son dure
         span.animate([
-          { boxShadow: '0 0 0 1px #5ce1ff, 0 0 8px rgba(92,225,255,.6)', backgroundColor: 'rgba(92,225,255,.14)' },
-          { boxShadow: '0 0 0 1px #5ce1ff, 0 0 8px rgba(92,225,255,.6)', backgroundColor: 'rgba(92,225,255,.06)', offset: 0.7 },
-          { boxShadow: '0 0 0 1px rgba(92,225,255,0)', backgroundColor: 'rgba(92,225,255,0)' },
+          { boxShadow: `0 0 0 1px ${col}, 0 0 8px ${col}99`, backgroundColor: col + '26' },
+          { boxShadow: `0 0 0 1px ${col}, 0 0 8px ${col}99`, backgroundColor: col + '10', offset: 0.7 },
+          { boxShadow: `0 0 0 1px ${col}00`, backgroundColor: col + '00' },
         ], { duration: Math.max(140, Math.min(900, h.dur * 1000)) });
         continue;
       }
@@ -1016,6 +1016,7 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
       const n = window.Pulse.getTracks().length, col = TRACK_COLORS[h.track % TRACK_COLORS.length];
       const y = laneY(h.track, n);
       ripples.push({ x: playX(), y, r: 6, col, life: 1 });
+      colorFlare[h.track % 8] = 1;
       if (h.kind === 'drum' && /^(bd|kick)/.test(h.value)) { flash = 1; kickJolt = 1; }
       else if (h.kind === 'drum' && /^(sd|cp|rim)/.test(h.value)) flash = Math.max(flash, 0.45);
       if (!reduceMotion) for (let k = 0; k < 7; k++) {
@@ -1041,12 +1042,13 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
     lookBtn.addEventListener('click', () => setLook(look === 'neon' ? 'rainbow' : 'neon'));
     const orbCv = $('.orb', stage), og = orbCv.getContext('2d'), rollCv = $('.rolls', stage), rg2 = rollCv.getContext('2d');
     let energy = 0, kickJolt = 0;
+    const colorFlare = []; // chaque piste fait briller les fils de sa couleur
     // particules de la boule : angles sur la sphère + distance au centre
     const ORB_N = isTouch ? 260 : 420;
     const orb = Array.from({ length: ORB_N }, () => {
       const th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
       return { x: Math.sin(ph) * Math.cos(th), y: Math.cos(ph), z: Math.sin(ph) * Math.sin(th),
-        r: 0.55 + 0.45 * Math.pow(Math.random(), 0.6), s1: Math.random() * 10, s2: Math.random() * 10, px: null, py: null };
+        c: Math.floor(Math.random() * 8), r: 0.55 + 0.45 * Math.pow(Math.random(), 0.6), s1: Math.random() * 10, s2: Math.random() * 10, px: null, py: null };
     });
     let orbT = 0, orbLast = performance.now();
     function drawOrb(ow, oh) {
@@ -1062,7 +1064,9 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
       og.globalCompositeOperation = 'lighter';
       og.fillStyle = halo; og.fillRect(0, 0, ow, oh);
       // 3 tracés selon la profondeur : derrière (pâle), milieu, devant (vif)
-      const paths = [new Path2D(), new Path2D(), new Path2D()];
+      // une couleur par piste (comme dans le code), 3 profondeurs par couleur
+      const nCol = Math.max(3, Math.min(8, window.Pulse.getTracks().length || 3));
+      const paths = Array.from({ length: nCol }, () => [new Path2D(), new Path2D(), new Path2D()]);
       for (const p of orb) {
         // un courant invisible fait glisser chaque particule sur la sphère (des fils souples, sans pôle où s'entasser)
         const q = 2.6, ph2 = orbT * 0.8;
@@ -1087,15 +1091,19 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
         const sx = cx + x2 * R * k * 1.9, sy = cy + y2 * R * k * 1.9;
         if (p.px !== null && Math.abs(sx - p.px) < R * 0.5 && Math.abs(sy - p.py) < R * 0.5) {
           const layer = z2 < -0.3 ? 0 : z2 < 0.3 ? 1 : 2;
-          paths[layer].moveTo(p.px, p.py); paths[layer].lineTo(sx, sy);
+          const pc = paths[p.c % nCol][layer]; pc.moveTo(p.px, p.py); pc.lineTo(sx, sy);
         }
         p.px = sx; p.py = sy;
       }
       og.lineCap = 'round';
       const glow = 0.35 + 0.65 * energy;
-      [['#0f5f7a', 0.55, 0.8], ['#1fb4e6', 0.8, 1.1], ['#7fe8ff', 0.95, 1.3]].forEach(([col, al, lw], i) => {
-        og.strokeStyle = col; og.globalAlpha = al * glow; og.lineWidth = lw;
-        og.stroke(paths[i]);
+      paths.forEach((layers, ci) => {
+        const col = TRACK_COLORS[ci % TRACK_COLORS.length], boost = 0.6 + 0.8 * (colorFlare[ci] || 0);
+        [[0.3, 0.8], [0.6, 1.1], [0.9, 1.4]].forEach(([al, lw], i) => {
+          og.strokeStyle = col; og.globalAlpha = Math.min(1, al * glow * boost); og.lineWidth = lw;
+          og.stroke(layers[i]);
+        });
+        colorFlare[ci] = (colorFlare[ci] || 0) * 0.9;
       });
       // petit cœur lumineux, flou (pas une bille blanche)
       const core = og.createRadialGradient(cx, cy, 0, cx, cy, R * 0.45);
@@ -1133,7 +1141,7 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
       const n = Math.max(1, tracks.length), scopeH = Math.min(70, rh * 0.25), bandH = (rh - scopeH - 8) / n;
       const now = window.Pulse.now(), cyc = 2, px = rw * 0.5;
       if (playing) tracks.forEach((tr, i) => {
-        const y0 = 4 + i * bandH, v = tr.vitesse;
+        const y0 = 4 + i * bandH, v = tr.vitesse, tcol = TRACK_COLORS[i % TRACK_COLORS.length];
         const from = Math.floor((now - cyc / 2) * v), to = Math.ceil((now + cyc / 2) * v);
         // valeurs de la piste pour placer les notes en hauteur
         const vals = [];
@@ -1148,16 +1156,17 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
           const k = tr.kind === 'note' ? (num(e.value) - lo) / span : 0.5;
           const hh = Math.max(3, bandH * 0.16), y = y0 + 3 + (1 - k) * (bandH - hh - 6);
           const on = x <= px && px < x + w;
-          rg2.fillStyle = on ? '#bdf3ff' : '#2aa8c8';
-          rg2.globalAlpha = on ? 1 : 0.85;
+          rg2.fillStyle = tcol; rg2.globalAlpha = on ? 1 : 0.7;
           rg2.fillRect(x, y, w, hh);
+          if (on) { rg2.fillStyle = '#ffffff'; rg2.globalAlpha = 0.45; rg2.fillRect(x, y, w, hh); }
         }
-        rg2.globalAlpha = 0.25; rg2.fillStyle = '#5ce1ff'; rg2.fillRect(0, y0 + bandH - 1, rw, 1);
+        rg2.globalAlpha = 0.25; rg2.fillStyle = tcol; rg2.fillRect(0, y0 + bandH - 1, rw, 1);
       });
       rg2.globalAlpha = 0.9; rg2.fillStyle = '#5ce1ff'; rg2.fillRect(px, 0, 1, rh - scopeH - 4);
       // l'onde du son (comme ._scope())
       if (an && playing) {
-        rg2.globalAlpha = 1; rg2.strokeStyle = '#5ce1ff'; rg2.lineWidth = 1.5; rg2.shadowColor = '#22d3ee'; rg2.shadowBlur = 8;
+        const sg = rg2.createLinearGradient(0, 0, rw, 0); sg.addColorStop(0, '#a78bfa'); sg.addColorStop(0.5, '#22d3ee'); sg.addColorStop(1, '#f472b6');
+        rg2.globalAlpha = 1; rg2.strokeStyle = sg; rg2.lineWidth = 1.5; rg2.shadowColor = '#a78bfa'; rg2.shadowBlur = 8;
         rg2.beginPath();
         const base = rh - scopeH / 2 - 2, step = scope.length / rw;
         for (let x = 0; x < rw; x += 2) { const yv = base + ((scope[Math.floor(x * step)] - 128) / 128) * scopeH * 0.9; x ? rg2.lineTo(x, yv) : rg2.moveTo(x, yv); }

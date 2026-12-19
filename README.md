@@ -6,7 +6,7 @@ Un site pour apprendre le **live coding musical**, c'est-à-dire faire de la mus
 - **Exercices** : 12 défis corrigés automatiquement. Le site analyse ce que joue ton code, puis propose un indice ou la solution.
 - **Matériel** : 4 setups complets (du bricolage à ~60 € au studio pro) et un catalogue de 31 équipements, filtrable par niveau, catégorie et budget.
 - **Studio** : un espace de jam libre avec des morceaux d'exemple, un aide-mémoire, un curseur de vitesse et l'**enregistrement en fichier .wav**.
-- **Code vivant** : chaque mot du code s'allume au moment où son son joue, et le **🎬 Mode scène** du studio met le code en grand avec des images qui bougent avec la musique : style « Néon » (écran de science-fiction bleu électrique, éclair qui danse, rouleaux de notes, comme les vidéos de Switch Angel) ou « Arc-en-ciel ».
+- **Code vivant** : chaque mot du code s'allume au moment où son son joue, et le **🎬 Mode scène** du studio met le code en grand avec des images qui bougent avec la musique : style « Néon » (écran de science-fiction noir, code en couleurs vives, boule d’énergie et rouleaux de notes aux couleurs des pistes, inspiré des vidéos de Switch Angel) ou « Arc-en-ciel ».
 - **Badges** : 15 récompenses à débloquer (premier son, premier défi, chasseur de bugs…).
 - **Pensé pour les enfants dès 10 ans** : barre d'onglets en bas sur téléphone, touches magiques pour taper les symboles, messages d'erreur en français simple avec un bouton « Corriger pour moi », mots difficiles expliqués d'un toucher.
 - **Réglages** (⚙️) : thème clair, sombre ou automatique, grand texte, volume, avatar et surnom.
