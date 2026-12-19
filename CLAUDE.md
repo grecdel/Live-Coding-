@@ -11,6 +11,8 @@ ni build. Langage inspiré de la mini-notation de TidalCycles / Strudel (voir `R
 - Lancer : `python3 -m http.server 8000`. Android : `./android/build.sh` → `android/dist/pulse.apk`.
 - Réglages, badges, glossaire : `localStorage` préfixe `pulse:` (`settings`, `stats`, `badges`…). Pont Android :
   `window.PulseAndroid` (`saveWav`, `setDarkBars`) ; l'appli appelle `PulseApp.pause()` quand elle passe en arrière-plan.
+- Animation du code : `Pulse.takeHits()` donne les sons programmés (heure audio + position du mot dans le code) ;
+  `app.js` allume les mots (`span.w[data-o]`) et anime le 🎬 Mode scène du studio (`openStage`).
 - Public visé : **enfants dès 10 ans** (et adultes). Textes simples, cibles tactiles ≥ 44 px, pas de pub, aucune donnée collectée.
 - Nom de l'appli : **Pulse Code**, identifiant Android `io.github.grecdel.pulsecode` (choix du propriétaire, définitif
   dès la 1re publication). Clé de test hors du dépôt (`~/.config/pulse-code/debug.p12`) ; jamais de `.p12` dans git.

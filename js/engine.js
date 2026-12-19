@@ -95,7 +95,7 @@
         return { type: 'alt', items };
       }
       if (tk.t === '~') return { type: 'rest' };
-      if (tk.t === 'word') return { type: 'atom', value: tk.v };
+      if (tk.t === 'word') return { type: 'atom', value: tk.v, pos: tk.pos, len: tk.v.length };
       throw new Error('Symbole inattendu « ' + tk.t + ' » dans "' + src + '"');
     }
 
@@ -104,7 +104,7 @@
 
   function queryNode(node, cyc, s, d, out) {
     switch (node.type) {
-      case 'atom': out.push({ start: s, dur: d, value: node.value }); break;
+      case 'atom': out.push({ start: s, dur: d, value: node.value, loc: node.pos, len: node.len }); break;
       case 'rest': break;
       case 'seq': {
         const total = node.items.reduce((a, it) => a + it.weight, 0);
@@ -461,6 +461,7 @@
   let playing = false, timer = null;
   let anchorTime = 0, anchorCycle = 0, schedCycle = 0;
   const listeners = new Set();
+  let hits = [], evalGen = 0; // sons programmés, lus par l'interface pour animer le code
 
   const cycleAt = (t) => anchorCycle + (t - anchorTime) * cps;
   const timeAt = (c) => anchorTime + (c - anchorCycle) / cps;
@@ -474,7 +475,10 @@
         if (ls < la || ls >= lb) continue;
         const t = timeAt(ls / sp);
         if (t < ctx.currentTime - 0.02) continue;
-        trigger(track, e.value, Math.max(t, ctx.currentTime), e.dur / sp / cps, c, e.start);
+        const when = Math.max(t, ctx.currentTime);
+        trigger(track, e.value, when, e.dur / sp / cps, c, e.start);
+        // pour l'affichage : quel mot du code joue, et quand
+        if (hits.length < 400) hits.push({ t: when, dur: e.dur / sp / cps, at: track.srcAt >= 0 && e.loc !== undefined ? track.srcAt + e.loc : -1, track: track.index, value: e.value, kind: track.kind, gen: track.gen });
       }
     }
   }
@@ -503,12 +507,33 @@
     if (delayNode) delayNode.delayTime.value = Math.min(1.9, (60 / b) * 0.75);
   }
 
+  // Repère où se trouve chaque texte "..." dans le code (pour allumer les mots qui jouent)
+  function stringLiterals(code) {
+    const out = [];
+    const re = /(\/\/.*$)|"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'/gm;
+    let m;
+    while ((m = re.exec(code))) {
+      if (m[1]) continue;
+      out.push({ text: m[2] !== undefined ? m[2] : m[3], at: m.index + 1, used: false });
+    }
+    return out;
+  }
+
   function evaluate(code) {
     const created = [];
     let newBpm = null;
+    const lits = stringLiterals(code);
+    let lastAt = -1;
+    const place = (t, p) => {
+      const l = lits.find((x) => !x.used && x.at > lastAt && x.text === p);
+      if (l) { l.used = true; t.srcAt = l.at; lastAt = l.at; } else t.srcAt = -1;
+      t.index = created.length;
+      created.push(t);
+      return t;
+    };
     const api = {
-      s: (p) => { const t = new Track('drum', p); created.push(t); return t; },
-      note: (p) => { const t = new Track('note', p); created.push(t); return t; },
+      s: (p) => place(new Track('drum', p), p),
+      note: (p) => place(new Track('note', p), p),
       bpm: (b) => { newBpm = b; },
     };
     api.sound = api.s; api.n = api.note;
@@ -520,8 +545,10 @@
       return { ok: false, error: h.msg, fix: h.fix };
     }
     try { if (newBpm !== null) setBpm(newBpm); } catch (e) { return { ok: false, error: e.message }; }
+    evalGen++;
+    created.forEach((t) => { t.gen = evalGen; });
     tracks = created;
-    return { ok: true, tracks: created, bpm: bpmValue, warnings: unknownSounds(created) };
+    return { ok: true, gen: evalGen, tracks: created, bpm: bpmValue, warnings: unknownSounds(created) };
   }
 
   /* ---------- Messages d'erreur compréhensibles par un enfant ---------- */
@@ -665,6 +692,7 @@
     playing = false;
     clearInterval(timer); timer = null;
     tracks = [];
+    hits = [];
     if (master) {
       // coupe brièvement le master pour éviter les queues de sons
       const now = ctx.currentTime;
@@ -694,6 +722,9 @@
     isPlaying: () => playing,
     getTracks: () => tracks,
     getBpm: () => bpmValue,
+    // sons programmés depuis le dernier appel (avec l'heure audio où ils sonnent)
+    takeHits: () => { const h = hits; hits = []; return h; },
+    audioTime: () => (ctx ? ctx.currentTime : 0),
     // position courante (en cycles) pour l'affichage
     now: () => (playing && ctx ? Math.max(0, cycleAt(ctx.currentTime)) : 0),
     analyser: () => analyser,

@@ -167,6 +167,18 @@
 
   /* ---------- coloration syntaxique ---------- */
   const TOKEN_RE = /(\/\/.*$)|("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)(?=\s*\()/gm;
+  // Texte "..." : chaque mot reçoit sa position dans le code (data-o) pour pouvoir s'allumer quand il joue
+  const symHtml = (t) => esc(t).replace(/([\[\]~*!@,]|&lt;|&gt;)/g, '<span class="hl-sym">$1</span>');
+  function strHtml(str, base) {
+    let out = '', last = 0, w;
+    const re = /[A-Za-z0-9#.\-_:]+/g;
+    while ((w = re.exec(str))) {
+      out += symHtml(str.slice(last, w.index)) + `<span class="w" data-o="${base + w.index}">${esc(w[0])}</span>`;
+      last = w.index + w[0].length;
+    }
+    return out + symHtml(str.slice(last));
+  }
+
   function highlight(code) {
     let out = '', last = 0, m;
     TOKEN_RE.lastIndex = 0;
@@ -174,7 +186,7 @@
       if (m[0] === '') { TOKEN_RE.lastIndex++; continue; }
       out += esc(code.slice(last, m.index));
       if (m[1]) out += `<span class="hl-com">${esc(m[1])}</span>`;
-      else if (m[2]) out += `<span class="hl-str">${esc(m[2]).replace(/([\[\]~*!@,]|&lt;|&gt;)/g, '<span class="hl-sym">$1</span>')}</span>`;
+      else if (m[2]) out += `<span class="hl-str">${strHtml(m[2], m.index)}</span>`;
       else if (m[3]) out += `<span class="hl-num">${m[3]}</span>`;
       else if (m[4]) out += `<span class="hl-fn">${esc(m[4])}</span>`;
       last = m.index + m[0].length;
@@ -210,8 +222,9 @@
     const original = code;
 
     const ed = {
-      root, canvas: $('canvas', root), hadError: false,
+      root, canvas: $('canvas', root), pre: $('pre', root), hadError: false, gen: 0, playedCode: null,
       getCode: () => ta.value,
+      refresh: () => sync(),
       setCode(c) { ta.value = c; sync(); },
       msg(text, kind, fix) {
         msgEl.innerHTML = '';
@@ -289,6 +302,7 @@
     try { r = window.Pulse.evaluate(ed.getCode()); } catch (e) { r = { ok: false, error: e.message }; }
     if (!r.ok) { ed.hadError = true; ed.msg('🤖 ' + r.error, 'err', r.fix); return r; }
     if (ed.hadError) { ed.hadError = false; bump('fixes'); }
+    ed.gen = r.gen; ed.playedCode = ed.getCode();
     ed.msg('', '');
     if (activeEditor && activeEditor !== ed) activeEditor.setActive(false);
     activeEditor = ed;
@@ -308,6 +322,38 @@
     if (ev === 'stop' && activeEditor) { activeEditor.setActive(false); activeEditor = null; }
     if (ev === 'stop' && window.Pulse.isRecording()) finishRecording();
   });
+
+  /* ---------- le code qui s'allume au rythme de la musique ---------- */
+  let pendingHits = [];
+  const hitListeners = new Set(); // le mode scène s'y abonne
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function animateHits() {
+    requestAnimationFrame(animateHits);
+    if (!window.Pulse.isPlaying()) { pendingHits = []; return; }
+    const fresh = window.Pulse.takeHits();
+    if (fresh.length) pendingHits.push(...fresh);
+    if (!pendingHits.length) return;
+    const now = window.Pulse.audioTime();
+    const due = [], later = [];
+    for (const h of pendingHits) (h.t <= now ? due : later).push(h);
+    pendingHits = later.length > 300 ? later.slice(-300) : later;
+    const ed = activeEditor;
+    for (const h of due) {
+      if (now - h.t > 0.25) continue; // trop vieux (onglet en pause…)
+      hitListeners.forEach((f) => f(h));
+      if (!ed || h.gen !== ed.gen || h.at < 0 || ed.playedCode !== ed.getCode()) continue;
+      const span = ed.pre.querySelector(`[data-o="${h.at}"]`);
+      if (!span) continue;
+      const col = TRACK_COLORS[h.track % TRACK_COLORS.length];
+      const ms = Math.max(120, Math.min(600, h.dur * 1000));
+      if (reduceMotion) { span.animate([{ backgroundColor: col + '88' }, { backgroundColor: 'transparent' }], { duration: ms }); continue; }
+      span.animate([
+        { backgroundColor: col, color: '#0b0b14', boxShadow: `0 0 0 2px ${col}, 0 0 18px ${col}` },
+        { backgroundColor: col + '00', boxShadow: `0 0 0 2px ${col}00, 0 0 18px ${col}00` },
+      ], { duration: ms, easing: 'ease-out' });
+    }
+  }
+  requestAnimationFrame(animateHits);
 
   /* ---------- visualisation ---------- */
   const TRACK_COLORS = ['#a78bfa', '#22d3ee', '#f472b6', '#34d399', '#fbbf24', '#fb923c', '#60a5fa', '#e879f9'];
@@ -865,6 +911,7 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
           <div class="studio-tools">
             <div class="tempo"><label for="tempo">🐢 Vitesse 🐇</label><input type="range" id="tempo" min="60" max="180" step="1"><output id="tempo-out"></output></div>
             <button class="btn rec-btn" id="rec-btn" title="Enregistrer la musique dans un fichier .wav">⏺ Enregistrer</button>
+            <button class="btn btn-stage" id="stage-btn" title="Le code en grand, avec des images qui bougent avec la musique">🎬 Mode scène</button>
           </div>
         </div>
         <aside class="cheat">
@@ -915,6 +962,162 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
       const b = $('#rec-btn'); b.classList.add('recording'); b.textContent = '⏹ Arrêter l\'enregistrement';
       toast('⏺ Ça enregistre… appuie à nouveau pour finir.');
     });
+    $('#stage-btn').addEventListener('click', () => { openStage(ed); bump('stage'); });
+  }
+
+  /* ---------- Mode scène : le code en grand sur des images qui dansent ---------- */
+  let closeStage = null;
+  function openStage(ed) {
+    if (closeStage) return;
+    const stage = el(`<div class="stage" role="dialog" aria-modal="true" aria-label="Mode scène">
+      <canvas class="stage-bg" aria-hidden="true"></canvas>
+      <div class="stage-top"><span class="stage-title">🎬 Mode scène</span><span class="stage-info" aria-live="off"></span>
+        <button class="btn stage-exit">✕ Quitter<span class="wide-only"> la scène</span></button></div>
+      <div class="stage-code"></div></div>`);
+    const home = ed.root.parentNode, after = ed.root.nextSibling;
+    $('.stage-code', stage).appendChild(ed.root);
+    document.body.appendChild(stage);
+    document.body.classList.add('on-stage');
+    ed.refresh(); // le code est plus grand sur scène : on recalcule la hauteur
+    const onResize = () => ed.refresh();
+    window.addEventListener('resize', onResize);
+    try { if (stage.requestFullscreen && !isTouch) stage.requestFullscreen().catch(() => {}); } catch (e) { /* pas de plein écran */ }
+
+    const cv = $('.stage-bg', stage), g = cv.getContext('2d'), info = $('.stage-info', stage);
+    const ripples = [], sparks = [];
+    let flash = 0, raf = 0, W = 0, H = 0, dpr = 1, scope = null;
+    // zone des pistes : sous le code s'il reste de la place (téléphone), sinon derrière le code
+    let zTop = 0, zH = 0;
+    const zone = () => {
+      const r = ed.root.getBoundingClientRect(), below = H * 0.8 - r.bottom;
+      if (below > 140) { zTop = r.bottom + 16; zH = below - 16; } else { zTop = H * 0.14; zH = H * 0.62; }
+    };
+    const laneH = (n) => Math.min(90, zH / Math.max(1, n));
+    const laneY = (i, n) => { const h = laneH(n); return zTop + h * (i + 0.5) + (zH - h * n) / 2; };
+    const playX = () => W * 0.3;
+    const onHit = (h) => {
+      const n = window.Pulse.getTracks().length, col = TRACK_COLORS[h.track % TRACK_COLORS.length];
+      const y = laneY(h.track, n);
+      ripples.push({ x: playX(), y, r: 6, col, life: 1 });
+      if (h.kind === 'drum' && /^(bd|kick)/.test(h.value)) flash = 1;
+      else if (h.kind === 'drum' && /^(sd|cp|rim)/.test(h.value)) flash = Math.max(flash, 0.45);
+      if (!reduceMotion) for (let k = 0; k < 7; k++) {
+        const a = Math.random() * Math.PI * 2, v = 1.5 + Math.random() * 3.5;
+        sparks.push({ x: playX(), y, vx: Math.cos(a) * v + 1.5, vy: Math.sin(a) * v, col, life: 1 });
+      }
+      if (ripples.length > 60) ripples.splice(0, ripples.length - 60);
+      if (sparks.length > 300) sparks.splice(0, sparks.length - 300);
+    };
+    hitListeners.add(onHit);
+
+    function frame() {
+      raf = requestAnimationFrame(frame);
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = cv.clientWidth, h = cv.clientHeight;
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      W = w; H = h; zone();
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // fond : léger fondu pour laisser des traînées
+      g.globalCompositeOperation = 'source-over';
+      g.fillStyle = 'rgba(6, 6, 14, 0.28)'; g.fillRect(0, 0, W, H);
+      const t = performance.now() / 1000;
+      if (flash > 0.01) {
+        const rg = g.createRadialGradient(W * 0.5, H * 0.5, 0, W * 0.5, H * 0.5, Math.max(W, H) * 0.7);
+        rg.addColorStop(0, `rgba(167, 139, 250, ${0.22 * flash})`); rg.addColorStop(1, 'rgba(34, 211, 238, 0)');
+        g.fillStyle = rg; g.fillRect(0, 0, W, H);
+      }
+      // halos qui tournent doucement
+      for (let k = 0; k < 3; k++) {
+        const cx = W * (0.5 + 0.35 * Math.cos(t * 0.13 + k * 2.1)), cy = H * (0.5 + 0.3 * Math.sin(t * 0.17 + k * 1.7));
+        const rg = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.35);
+        rg.addColorStop(0, ['rgba(167,139,250,0.05)', 'rgba(34,211,238,0.045)', 'rgba(244,114,182,0.045)'][k]); rg.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = rg; g.fillRect(0, 0, W, H);
+      }
+      const tracks = window.Pulse.getTracks(), playing = window.Pulse.isPlaying();
+      info.textContent = playing ? `${Math.round(window.Pulse.getBpm())} bpm · ${tracks.length} piste${tracks.length > 1 ? 's' : ''}` : 'Appuie sur ▶ pour jouer';
+      const px = playX(), ppc = W * 0.42, now = window.Pulse.now();
+      g.globalCompositeOperation = 'lighter';
+      if (playing) tracks.forEach((tr, i) => {
+        const col = TRACK_COLORS[i % TRACK_COLORS.length], y = laneY(i, tracks.length);
+        const lh = laneH(tracks.length);
+        const v = tr.vitesse, from = Math.floor((now - px / ppc) * v), to = Math.ceil((now + (W - px) / ppc) * v);
+        g.globalAlpha = 0.12; g.fillStyle = col; g.fillRect(0, y - 0.5, W, 1);
+        for (let c = from; c <= to && c - from < 64; c++) {
+          let evs = []; try { evs = tr.events(c); } catch (e) { /* ignore */ }
+          for (const e of evs) {
+            const x = px + ((c + e.start) / v - now) * ppc, ew = Math.max(4, (e.dur / v) * ppc - 3);
+            if (x > W || x + ew < 0) continue;
+            let dy = 0;
+            if (tr.kind === 'note') {
+              const m = window.Pulse.noteToMidi(String(e.value)), n = m !== null ? m : parseFloat(e.value) || 0;
+              dy = (((n % 12) + 12) % 12 / 11 - 0.5) * lh * 0.6;
+            }
+            const on = x <= px && px < x + ew;
+            g.globalAlpha = on ? 0.7 : 0.3; g.fillStyle = col;
+            g.shadowColor = col; g.shadowBlur = on ? 14 : 0;
+            roundRect(g, x, y + dy - 7, ew, 14, 7); g.fill();
+            g.shadowBlur = 0;
+          }
+        }
+      });
+      g.globalAlpha = 1;
+      // la tête de lecture
+      const pg = g.createLinearGradient(0, 0, 0, H);
+      pg.addColorStop(0, 'rgba(255,255,255,0)'); pg.addColorStop(0.5, 'rgba(255,255,255,0.55)'); pg.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = pg; g.fillRect(px - 1, 0, 2, H);
+      // ondes et étincelles
+      for (const r of ripples) {
+        r.r += 2.4; r.life -= 0.022;
+        g.globalAlpha = Math.max(0, r.life) * 0.8; g.strokeStyle = r.col; g.lineWidth = 2;
+        g.beginPath(); g.arc(r.x, r.y, r.r, 0, Math.PI * 2); g.stroke();
+      }
+      while (ripples.length && ripples[0].life <= 0) ripples.shift();
+      for (const p of sparks) {
+        p.x += p.vx; p.y += p.vy; p.vx *= 0.97; p.vy = p.vy * 0.97 + 0.03; p.life -= 0.02;
+        g.globalAlpha = Math.max(0, p.life); g.fillStyle = p.col;
+        g.beginPath(); g.arc(p.x, p.y, 2.2, 0, Math.PI * 2); g.fill();
+      }
+      for (let k = sparks.length - 1; k >= 0; k--) if (sparks[k].life <= 0) sparks.splice(k, 1);
+      // l'onde du son, en bas
+      const an = window.Pulse.analyser();
+      if (an && playing) {
+        if (!scope || scope.length !== an.fftSize) scope = new Uint8Array(an.fftSize);
+        an.getByteTimeDomainData(scope);
+        const base = H * 0.86, amp = H * 0.1;
+        const gr = g.createLinearGradient(0, 0, W, 0);
+        gr.addColorStop(0, '#a78bfa'); gr.addColorStop(0.5, '#22d3ee'); gr.addColorStop(1, '#f472b6');
+        g.globalAlpha = 0.9; g.strokeStyle = gr; g.lineWidth = 3; g.shadowColor = '#22d3ee'; g.shadowBlur = 12;
+        g.beginPath();
+        const step = scope.length / W;
+        for (let x = 0; x < W; x += 2) { const yv = base + ((scope[Math.floor(x * step)] - 128) / 128) * amp; x ? g.lineTo(x, yv) : g.moveTo(x, yv); }
+        g.stroke(); g.shadowBlur = 0;
+      }
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+      flash *= 0.9;
+      if (!reduceMotion) stage.style.setProperty('--kick', flash.toFixed(3));
+    }
+    frame();
+
+    const onKey = (e) => { if (e.key === 'Escape' && !document.fullscreenElement) close(); };
+    const onFs = () => { /* sortie du plein écran par Échap : on reste sur la scène */ };
+    function close() {
+      cancelAnimationFrame(raf);
+      hitListeners.delete(onHit);
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('fullscreenchange', onFs);
+      window.removeEventListener('resize', onResize);
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      if (home && home.isConnected) home.insertBefore(ed.root, after && after.parentNode === home ? after : null);
+      stage.remove();
+      document.body.classList.remove('on-stage');
+      ed.refresh();
+      closeStage = null;
+    }
+    $('.stage-exit', stage).addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('fullscreenchange', onFs);
+    closeStage = close;
+    if (!window.Pulse.isPlaying()) ed.play();
   }
 
   /* ---------- À propos / confidentialité ---------- */
@@ -940,6 +1143,7 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
     const [name, arg] = location.hash.replace(/^#/, '').split('/');
     const r = ROUTES[name] ? name : 'accueil';
     if (window.Pulse.isPlaying()) window.Pulse.stop();
+    if (closeStage) closeStage();
     activeEditor = null;
     closeTerm();
     $$('.sheet-back').forEach((n) => n.remove());
