@@ -42,17 +42,23 @@
     clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
   }
 
-  function confetti() {
+  // Confettis : une petite gerbe qui jaillit de la carte (badge, « Bravo »), sans pleuvoir sur tout l'écran
+  function confetti(from) {
     const colors = ['#a78bfa', '#22d3ee', '#f472b6', '#34d399', '#fbbf24'];
-    for (let i = 0; i < 60; i++) {
+    const r = from && from.getBoundingClientRect ? from.getBoundingClientRect() : null;
+    const x0 = r ? r.left + r.width / 2 : innerWidth / 2, y0 = r ? r.top + 10 : innerHeight - 140;
+    const spread = r ? Math.min(r.width / 2, 200) : 160;
+    for (let i = 0; i < 28; i++) {
       const c = document.createElement('div');
       c.className = 'confetti';
-      c.style.left = Math.random() * 100 + 'vw';
+      c.style.left = (x0 + (Math.random() - 0.5) * spread) + 'px';
+      c.style.top = y0 + 'px';
+      c.style.setProperty('--dx', ((Math.random() - 0.5) * 160).toFixed(0) + 'px');
+      c.style.setProperty('--dy', (-60 - Math.random() * 110).toFixed(0) + 'px');
       c.style.background = colors[i % colors.length];
-      c.style.animationDuration = 1.4 + Math.random() * 1.6 + 's';
-      c.style.animationDelay = Math.random() * 0.3 + 's';
+      c.style.animationDuration = 0.9 + Math.random() * 0.6 + 's';
       document.body.appendChild(c);
-      setTimeout(() => c.remove(), 3500);
+      setTimeout(() => c.remove(), 1800);
     }
   }
 
@@ -106,12 +112,13 @@
         <span><span class="eyebrow">Nouveau badge !</span><strong>${esc(b.title)}</strong><span class="muted">${esc(b.desc)}</span></span>
         <button class="btn-icon" aria-label="Fermer">✕</button></a>`);
     let gone = false;
-    const close = () => { if (gone) return; gone = true; closeBadge = null; pop.classList.add('out'); setTimeout(() => { pop.remove(); badgeShowing = false; showNextBadge(); }, 300); };
+    const close = () => { if (gone) return; gone = true; closeBadge = null; pop.classList.add('out'); document.body.classList.remove('badge-on'); setTimeout(() => { pop.remove(); badgeShowing = false; showNextBadge(); }, 300); };
     $('button', pop).addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); close(); });
     pop.addEventListener('click', close);
     document.body.appendChild(pop);
+    document.body.classList.add('badge-on');
     closeBadge = close;
-    confetti();
+    confetti(pop);
     setTimeout(close, 4500);
   }
 
@@ -1015,7 +1022,7 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
         markDone('exercises', ex.id);
         fb.className = 'ex-feedback show ok';
         fb.innerHTML = `<strong>🎉 Bravo, défi réussi !</strong> Écoute ce que tu as créé… ${next ? `<a href="#exercices/${next.id}">Défi suivant →</a>` : 'Tu as réussi tous les défis !'}`;
-        if (first) { confetti(); $$('.side-link.active').forEach((a) => { a.classList.add('done'); $('.check', a).textContent = '✓'; }); }
+        if (first) { confetti(fb); $$('.side-link.active').forEach((a) => { a.classList.add('done'); $('.check', a).textContent = '✓'; }); }
       } else {
         fb.className = 'ex-feedback show ko';
         fb.innerHTML = `<strong>Presque !</strong> ${esc(res.msg)}`;
@@ -1767,6 +1774,8 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
   function router() {
     const [name, arg] = location.hash.replace(/^#/, '').split('/');
     const r = ROUTES[name] ? name : 'accueil';
+    // on change de page : l'ancienne bulle ne concerne plus ce qu'on voit
+    if (r + '/' + (arg || '') !== lastRoute) { const t = $('#toast'); if (t) t.classList.remove('show'); }
     // la musique continue sur les pages sans code (badges, matériel, à propos) ; ■ en haut l'arrête
     const quiet = ['badges', 'materiel', 'apropos'].includes(r);
     if (quiet && lastRoute && lastRoute.startsWith('studio/') && window.Pulse.isPlaying()) bgStudio = true;
