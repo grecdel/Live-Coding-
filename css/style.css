@@ -449,7 +449,9 @@ a.card:hover, .card.hoverable:hover { transform: translateY(-4px); border-color:
   .stage-top { gap: 8px; }
   .stage-title { font-size: 1rem; white-space: nowrap; }
   .stage-info { font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .stage-exit { white-space: nowrap; padding: 8px 14px; }
+  .stage-exit, .stage-look { white-space: nowrap; padding: 8px 12px; flex: none; }
+  .stage-look { margin-left: auto; }
+  .stage .stage-exit { margin-left: 0; }
   .stage .wide-only { display: none; }
 }
 .stage .ed-hint { color: var(--muted); }
@@ -457,6 +459,57 @@ body.on-stage { overflow: hidden; }
 body.on-stage .tabbar { display: none; }
 .btn-stage { background: linear-gradient(120deg, rgba(167,139,250,.18), rgba(34,211,238,.18)); }
 @media (prefers-reduced-motion: reduce) { .stage .editor { transform: none; box-shadow: none; } }
+.stage-main { position: relative; flex: 1; min-height: 0; display: flex; }
+.stage-main > .stage-code { flex: 1; min-width: 0; }
+.stage-look { background: rgba(22, 22, 39, .7); color: var(--text); border-color: var(--line); white-space: nowrap; }
+.stage .neon-only { display: none; }
+.stage.look-neon .neon-only { display: revert; }
+.stage.look-neon .rainbow-only { display: none; }
+
+/* --- Style « Néon » : écran de science-fiction, tout en bleu électrique --- */
+.stage.look-neon {
+  --text: #8fd8e8; --muted: #4f97a8; --line: #1d5b6b; --accent: #5ce1ff; --caret: #bdf3ff; --sel: rgba(92, 225, 255, .3);
+  --hl-fn: #bdf3ff; --hl-str: #5ce1ff; --hl-num: #7fb7c9; --hl-com: #3d6f7c; --hl-sym: #5ce1ff;
+  --err-bg: rgba(255, 80, 120, .12); --err-text: #ffc2d1; --ok-bg: rgba(92, 225, 255, .1); --ok-text: #bdf3ff;
+  background: #000;
+}
+.stage.look-neon .stage-bg { display: none; }
+.stage.look-neon .stage-main { gap: 14px; padding: 0 clamp(10px, 2vw, 22px) calc(14px + env(safe-area-inset-bottom)); }
+.stage.look-neon .stage-code { padding: 0; }
+.stage.look-neon .editor {
+  width: 100%; min-height: 100%; background: #000; border: 1px solid #2a8aa3; border-radius: 0; backdrop-filter: none; -webkit-backdrop-filter: none;
+  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+  box-shadow: inset 0 0 calc(10px + var(--kick, 0) * 30px) rgba(92, 225, 255, calc(.08 + var(--kick, 0) * .25)); transform: none;
+}
+.stage.look-neon .ed-bar { border-bottom-color: #123c47; }
+.stage.look-neon .ed-play { background: transparent; color: #5ce1ff; border: 1px solid #5ce1ff; box-shadow: 0 0 10px rgba(92, 225, 255, .35); }
+.stage.look-neon .ed-stop, .stage.look-neon .ed-reset, .stage.look-neon .key { border-color: #1d5b6b; color: #8fd8e8; background: transparent; }
+.stage.look-neon .key.snd { color: #5ce1ff; }
+.stage.look-neon .ed-keys { border-top-color: #123c47; }
+.stage.look-neon .ed-body pre { text-shadow: 0 0 6px rgba(92, 225, 255, .35); }
+.stage.look-neon .stage-look, .stage.look-neon .stage-exit { background: #000; color: #8fd8e8; border: 1px solid #1d5b6b; border-radius: 0;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+.stage-side { flex: 0 0 min(36%, 420px); display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.stage.look-neon .stage-side { display: flex; }
+.hud { --cut: 14px; position: relative; background: #2a8aa3; padding: 1px; clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
+.hud-in { width: 100%; height: 100%; background: #000; clip-path: inherit; }
+.hud canvas { display: block; width: 100%; height: 100%; }
+.hud-orb { flex: 0 0 auto; aspect-ratio: 4 / 3; }
+.hud-rolls { flex: 1; min-height: 140px; }
+.glitch { position: relative; font-family: var(--mono); font-weight: 800; letter-spacing: .18em; color: #dff8ff; text-shadow: 0 0 8px #22d3ee, 0 0 2px #fff; }
+.glitch::before, .glitch::after { content: attr(data-t); position: absolute; inset: 0; overflow: hidden; }
+.glitch::before { color: #5ce1ff; transform: translateX(-2px); clip-path: inset(0 0 60% 0); animation: glitch 2.6s steps(1) infinite; opacity: .7; }
+.glitch::after { color: #f472b6; transform: translateX(2px); clip-path: inset(55% 0 0 0); animation: glitch 3.1s steps(1) infinite reverse; opacity: .5; }
+@keyframes glitch { 0%, 88%, 100% { transform: translateX(0); } 90% { transform: translateX(-3px); } 93% { transform: translateX(3px); } 96% { transform: translateX(-1px); } }
+@media (max-width: 820px) {
+  .stage.look-neon .stage-main { flex-direction: column; overflow: auto; }
+  .stage.look-neon .stage-code { flex: 0 0 auto; }
+  .stage.look-neon .editor { min-height: 0; }
+  .stage-side { flex: 1 0 220px; flex-direction: row; }
+  .hud-orb { flex: 0 0 40%; aspect-ratio: auto; }
+  .hud-rolls { flex: 1; min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .glitch::before, .glitch::after { animation: none; } }
 
 /* ---------- Fenêtres (réglages, confirmation) ---------- */
 .sheet-back { position: fixed; inset: 0; z-index: 140; background: rgba(5, 5, 15, .5); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 16px; animation: fadein .2s; }

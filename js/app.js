@@ -325,6 +325,7 @@
 
   /* ---------- le code qui s'allume au rythme de la musique ---------- */
   let pendingHits = [];
+  let neonOn = false; // mode scène en style « Néon »
   const hitListeners = new Set(); // le mode scène s'y abonne
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function animateHits() {
@@ -346,6 +347,15 @@
       if (!span) continue;
       const col = TRACK_COLORS[h.track % TRACK_COLORS.length];
       const ms = Math.max(120, Math.min(600, h.dur * 1000));
+      if (neonOn && ed.root.closest('.stage')) {
+        // style néon : un fin cadre bleu autour du mot, tant que le son dure
+        span.animate([
+          { boxShadow: '0 0 0 1px #5ce1ff, 0 0 8px rgba(92,225,255,.6)', backgroundColor: 'rgba(92,225,255,.14)' },
+          { boxShadow: '0 0 0 1px #5ce1ff, 0 0 8px rgba(92,225,255,.6)', backgroundColor: 'rgba(92,225,255,.06)', offset: 0.7 },
+          { boxShadow: '0 0 0 1px rgba(92,225,255,0)', backgroundColor: 'rgba(92,225,255,0)' },
+        ], { duration: Math.max(140, Math.min(900, h.dur * 1000)) });
+        continue;
+      }
       if (reduceMotion) { span.animate([{ backgroundColor: col + '88' }, { backgroundColor: 'transparent' }], { duration: ms }); continue; }
       span.animate([
         { backgroundColor: col, color: '#0b0b14', boxShadow: `0 0 0 2px ${col}, 0 0 18px ${col}` },
@@ -971,9 +981,16 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
     if (closeStage) return;
     const stage = el(`<div class="stage" role="dialog" aria-modal="true" aria-label="Mode scène">
       <canvas class="stage-bg" aria-hidden="true"></canvas>
-      <div class="stage-top"><span class="stage-title">🎬 Mode scène</span><span class="stage-info" aria-live="off"></span>
+      <div class="stage-top"><span class="stage-title"><span class="neon-only glitch" data-t="PULSE CODE">PULSE CODE</span><span class="rainbow-only">🎬 Mode scène</span></span><span class="stage-info" aria-live="off"></span>
+        <button class="btn stage-look" title="Changer le style de la scène"></button>
         <button class="btn stage-exit">✕ Quitter<span class="wide-only"> la scène</span></button></div>
-      <div class="stage-code"></div></div>`);
+      <div class="stage-main">
+        <div class="stage-code"></div>
+        <div class="stage-side neon-only" aria-hidden="true">
+          <div class="hud hud-orb"><div class="hud-in"><canvas class="orb"></canvas></div></div>
+          <div class="hud hud-rolls"><div class="hud-in"><canvas class="rolls"></canvas></div></div>
+        </div>
+      </div></div>`);
     const home = ed.root.parentNode, after = ed.root.nextSibling;
     $('.stage-code', stage).appendChild(ed.root);
     document.body.appendChild(stage);
@@ -1010,8 +1027,105 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
     };
     hitListeners.add(onHit);
 
+    // ---- style « Néon » : tout en bleu électrique, éclair qui danse, rouleaux de notes ----
+    let look = settings.stageLook === 'rainbow' ? 'rainbow' : 'neon';
+    const lookBtn = $('.stage-look', stage);
+    const setLook = (l) => {
+      look = l; neonOn = l === 'neon';
+      stage.classList.toggle('look-neon', neonOn);
+      lookBtn.innerHTML = neonOn ? '🌈<span class="wide-only"> Arc-en-ciel</span>' : '💠<span class="wide-only"> Néon</span>';
+      lookBtn.setAttribute('aria-label', neonOn ? 'Style arc-en-ciel' : 'Style néon');
+      settings.stageLook = l; saveSettings();
+      requestAnimationFrame(() => { ed.refresh(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); });
+    };
+    lookBtn.addEventListener('click', () => setLook(look === 'neon' ? 'rainbow' : 'neon'));
+    const orbCv = $('.orb', stage), og = orbCv.getContext('2d'), rollCv = $('.rolls', stage), rg2 = rollCv.getContext('2d');
+    let energy = 0, orbPts = null;
+    const fit = (c) => { const w = c.clientWidth, h = c.clientHeight; if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); } return [w, h]; };
+    function drawNeon() {
+      const playing = window.Pulse.isPlaying(), tracks = window.Pulse.getTracks();
+      info.textContent = playing ? `${Math.round(window.Pulse.getBpm())} bpm · ${tracks.length} piste${tracks.length > 1 ? 's' : ''}` : 'Appuie sur ▶ pour jouer';
+      // niveau du son
+      let level = 0;
+      const an = window.Pulse.analyser();
+      if (an && playing) {
+        if (!scope || scope.length !== an.fftSize) scope = new Uint8Array(an.fftSize);
+        an.getByteTimeDomainData(scope);
+        let sum = 0; for (let i = 0; i < scope.length; i += 4) { const v = (scope[i] - 128) / 128; sum += v * v; }
+        level = Math.sqrt(sum / (scope.length / 4));
+      }
+      energy = Math.max(energy * 0.92, Math.min(1, level * 3.2 + flash * 0.6));
+      // L'éclair : une pelote de lignes lumineuses qui gonfle avec le son
+      const [ow, oh] = fit(orbCv);
+      og.setTransform(dpr, 0, 0, dpr, 0, 0);
+      og.globalCompositeOperation = 'source-over';
+      og.fillStyle = 'rgba(0, 0, 0, 0.22)'; og.fillRect(0, 0, ow, oh);
+      const cx = ow / 2, cy = oh / 2, R = Math.min(ow, oh) * (0.1 + 0.26 * energy);
+      if (!orbPts) orbPts = Array.from({ length: 5 }, () => ({ a: Math.random() * 6.28, b: Math.random() * 6.28 }));
+      og.globalCompositeOperation = 'lighter';
+      og.strokeStyle = '#5ce1ff'; og.shadowColor = '#22d3ee'; og.shadowBlur = 14; og.lineWidth = 1.2;
+      const tt = performance.now() / 1000;
+      for (const p of orbPts) {
+        og.globalAlpha = 0.35 + 0.5 * energy;
+        og.beginPath();
+        let x = cx, y = cy;
+        for (let k = 0; k < 26; k++) {
+          p.a += (Math.random() - 0.5) * 1.4 * (0.4 + energy);
+          const rr = R * (0.4 + 0.6 * Math.abs(Math.sin(p.b + k * 0.7 + tt)));
+          x = cx + Math.cos(p.a + tt * 0.6) * rr; y = cy + Math.sin(p.a * 1.3 + tt * 0.4) * rr;
+          k ? og.lineTo(x, y) : og.moveTo(x, y);
+        }
+        og.stroke();
+      }
+      og.globalAlpha = 0.25 + 0.6 * energy; og.fillStyle = '#bdf3ff';
+      og.beginPath(); og.arc(cx, cy, 2 + R * 0.12, 0, 6.28); og.fill();
+      og.shadowBlur = 0; og.globalAlpha = 1;
+      // Les rouleaux de notes : une bande par piste, qui défile sous une ligne fixe
+      const [rw, rh] = fit(rollCv);
+      rg2.setTransform(dpr, 0, 0, dpr, 0, 0);
+      rg2.globalCompositeOperation = 'source-over';
+      rg2.fillStyle = '#000'; rg2.fillRect(0, 0, rw, rh);
+      const n = Math.max(1, tracks.length), scopeH = Math.min(70, rh * 0.25), bandH = (rh - scopeH - 8) / n;
+      const now = window.Pulse.now(), cyc = 2, px = rw * 0.5;
+      if (playing) tracks.forEach((tr, i) => {
+        const y0 = 4 + i * bandH, v = tr.vitesse;
+        const from = Math.floor((now - cyc / 2) * v), to = Math.ceil((now + cyc / 2) * v);
+        // valeurs de la piste pour placer les notes en hauteur
+        const vals = [];
+        for (let c = from; c <= to && c - from < 64; c++) { let evs = []; try { evs = tr.events(c); } catch (e) { /* */ } evs.forEach((e) => vals.push({ c, e })); }
+        const num = (val) => { const m = window.Pulse.noteToMidi(String(val)); return m !== null ? m : (parseFloat(val) || 0); };
+        let lo = Infinity, hi = -Infinity;
+        vals.forEach(({ e }) => { const k = tr.kind === 'note' ? num(e.value) : 0; lo = Math.min(lo, k); hi = Math.max(hi, k); });
+        const span = Math.max(1, hi - lo);
+        for (const { c, e } of vals) {
+          const x = px + ((c + e.start) / v - now) * (rw / cyc), w = Math.max(2, (e.dur / v) * (rw / cyc) - 2);
+          if (x > rw || x + w < 0) continue;
+          const k = tr.kind === 'note' ? (num(e.value) - lo) / span : 0.5;
+          const hh = Math.max(3, bandH * 0.16), y = y0 + 3 + (1 - k) * (bandH - hh - 6);
+          const on = x <= px && px < x + w;
+          rg2.fillStyle = on ? '#bdf3ff' : '#2aa8c8';
+          rg2.globalAlpha = on ? 1 : 0.85;
+          rg2.fillRect(x, y, w, hh);
+        }
+        rg2.globalAlpha = 0.25; rg2.fillStyle = '#5ce1ff'; rg2.fillRect(0, y0 + bandH - 1, rw, 1);
+      });
+      rg2.globalAlpha = 0.9; rg2.fillStyle = '#5ce1ff'; rg2.fillRect(px, 0, 1, rh - scopeH - 4);
+      // l'onde du son (comme ._scope())
+      if (an && playing) {
+        rg2.globalAlpha = 1; rg2.strokeStyle = '#5ce1ff'; rg2.lineWidth = 1.5; rg2.shadowColor = '#22d3ee'; rg2.shadowBlur = 8;
+        rg2.beginPath();
+        const base = rh - scopeH / 2 - 2, step = scope.length / rw;
+        for (let x = 0; x < rw; x += 2) { const yv = base + ((scope[Math.floor(x * step)] - 128) / 128) * scopeH * 0.9; x ? rg2.lineTo(x, yv) : rg2.moveTo(x, yv); }
+        rg2.stroke(); rg2.shadowBlur = 0;
+      }
+      rg2.globalAlpha = 1;
+      flash *= 0.9;
+      if (!reduceMotion) stage.style.setProperty('--kick', flash.toFixed(3));
+    }
+
     function frame() {
       raf = requestAnimationFrame(frame);
+      if (look === 'neon') { dpr = Math.min(2, window.devicePixelRatio || 1); drawNeon(); return; }
       dpr = Math.min(2, window.devicePixelRatio || 1);
       const w = cv.clientWidth, h = cv.clientHeight;
       if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
@@ -1096,6 +1210,7 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
       flash *= 0.9;
       if (!reduceMotion) stage.style.setProperty('--kick', flash.toFixed(3));
     }
+    setLook(look);
     frame();
 
     const onKey = (e) => { if (e.key === 'Escape' && !document.fullscreenElement) close(); };
@@ -1103,6 +1218,7 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
     function close() {
       cancelAnimationFrame(raf);
       hitListeners.delete(onHit);
+      neonOn = false;
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('fullscreenchange', onFs);
       window.removeEventListener('resize', onResize);
