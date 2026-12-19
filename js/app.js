@@ -58,7 +58,7 @@
 
   /* ---------- réglages ---------- */
   const AVATARS = ['🦊', '🐼', '🐸', '🦄', '🐙', '🤖', '👾', '🐱', '🐶', '🦖', '🐝', '🌟'];
-  const settings = Object.assign({ theme: 'auto', size: 'normal', volume: 0.7, name: '', avatar: '🦊' }, store.get('settings', {}));
+  const settings = Object.assign({ theme: 'auto', size: 'normal', volume: 0.7, name: '', avatar: '🦊', toolsMode: 'progress' }, store.get('settings', {}));
   function applySettings() {
     const root = document.documentElement;
     if (settings.theme === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', settings.theme);
@@ -145,6 +145,8 @@
         <small class="muted">Il reste sur cet appareil, il n'est envoyé nulle part.</small></div>
       <div class="row"><span class="label">Couleurs</span>${seg('theme', [['auto', '🌗 Auto'], ['light', '☀️ Clair'], ['dark', '🌙 Sombre']])}</div>
       <div class="row"><span class="label">Taille du texte</span>${seg('size', [['normal', 'Normal'], ['grand', 'Grand texte']])}</div>
+      <div class="row"><span class="label">Les outils du code</span>${seg('toolsMode', [['progress', 'Au fil des leçons'], ['all', 'Tous tout de suite']])}
+        <small class="muted">« Au fil des leçons » : chaque leçon fait découvrir un nouvel outil.</small></div>
       <div class="row"><label for="set-vol">🔊 Volume</label><input id="set-vol" type="range" min="0" max="1" step="0.05" value="${settings.volume}"></div>
       <div class="row"><span class="label">Recommencer</span>
         <button class="btn btn-danger" id="set-reset">🗑️ Effacer ma progression et mes badges</button></div>
@@ -154,6 +156,7 @@
       settings[g.dataset.key] = b.dataset.v; saveSettings();
       $$('button', g).forEach((x) => x.classList.toggle('on', x === b));
       if (g.dataset.key === 'theme') bump('themeChanged');
+      if (g.dataset.key === 'toolsMode') { s.close(); router(); toast(b.dataset.v === 'all' ? 'Tous les outils sont là !' : 'Les outils arriveront au fil des leçons.'); }
     }));
     $('.avatars', s).addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
@@ -210,21 +213,21 @@
   const KEY_NOTES = ['c3', 'd3', 'e3', 'f3', 'g3', 'a3', 'b3', 'c4'];
   // Boutons rapides, rangés par catégories : on écrit sans le clavier du téléphone
   const KEY_LOOPS = [
-    ['🥁 Batterie de base', '// 🥁 Batterie de base\ns("bd hh sd hh")'],
-    ['🎸 Rock', '// 🎸 Rock\ns("bd ~ bd sd, hh*8")'],
-    ['🧢 Hip-hop', '// 🧢 Hip-hop\ns("bd ~ ~ bd sd ~ bd ~, hh*8").gain(0.9)'],
-    ['⚡ Techno', '// ⚡ Techno\ns("bd*4, ~ hh ~ hh, ~ cp")'],
-    ['🏠 House', '// 🏠 House\ns("bd*4, ~ oh ~ oh, ~ cp ~ cp")'],
-    ['💃 Disco', '// 💃 Disco\ns("bd*4, hh*8, ~ sd ~ sd, ~ ~ ~ oh")'],
-    ['🌴 Reggaeton', '// 🌴 Reggaeton\ns("bd ~ ~ bd ~ ~ bd ~, ~ ~ ~ sd ~ ~ sd ~")'],
-    ['🥁 Toms africains', '// 🥁 Toms\ns("lt ~ mt lt ~ ht mt ~, ~ cb ~ cb")'],
-    ['🔊 Basse', '// 🔊 Basse\nnote("c2 c2 eb2 g1").wave("saw").cutoff(600)'],
-    ['🦖 Grosse basse', '// 🦖 Grosse basse\nnote("c1*8").wave("square").cutoff("<300 600 900 1500>")'],
-    ['🌀 Arpège', '// 🌀 Arpège\nnote("c4 e4 g4 c5 g4 e4").fast(2).wave("tri").delay(0.4)'],
-    ['🎹 Accords', '// 🎹 Accords\nnote("<[c3,e3,g3] [a2,c3,e3] [f2,a2,c3] [g2,b2,d3]>").wave("supersaw").gain(0.5)'],
-    ['🎶 Mélodie', '// 🎶 Mélodie\nnote("c4 d4 e4 g4 e4 d4 <c4 a4> ~").wave("tri")'],
-    ['🌊 Nappe douce', '// 🌊 Nappe douce\nnote("<c4 a3 f3 g3>").slow(2).wave("sine").attack(0.5).release(2)'],
-    ['🚀 Trance', '// 🚀 Trance\ns("bd*4, ~ oh ~ oh")\nnote("<a2 f2 c3 g2>*8").wave("supersaw").cutoff(1200).gain(0.5)'],
+    ['🥁 Batterie de base', '// Batterie de base\ns("bd hh sd hh")'],
+    ['🎸 Rock', '// Rock\ns("bd ~ bd sd, hh*8")'],
+    ['🎤 Hip-hop', '// Hip-hop\ns("bd ~ ~ bd sd ~ bd ~, hh*8").gain(0.9)'],
+    ['⚡ Techno', '// Techno\ns("bd*4, ~ hh ~ hh, ~ cp")'],
+    ['🏠 House', '// House\ns("bd*4, ~ oh ~ oh, ~ cp ~ cp")'],
+    ['💃 Disco', '// Disco\ns("bd*4, hh*8, ~ sd ~ sd, ~ ~ ~ oh")'],
+    ['🌴 Reggaeton', '// Reggaeton\ns("bd ~ ~ bd ~ ~ bd ~, ~ ~ ~ sd ~ ~ sd ~")'],
+    ['🥁 Toms africains', '// Toms\ns("lt ~ mt lt ~ ht mt ~, ~ cb ~ cb")'],
+    ['🔊 Basse', '// Basse\nnote("c2 c2 eb2 g1").wave("saw").cutoff(600)'],
+    ['🦖 Grosse basse', '// Grosse basse\nnote("c1*8").wave("square").cutoff("<300 600 900 1500>")'],
+    ['🌀 Arpège', '// Arpège\nnote("c4 e4 g4 c5 g4 e4").fast(2).wave("tri").delay(0.4)'],
+    ['🎹 Accords', '// Accords\nnote("<[c3,e3,g3] [a2,c3,e3] [f2,a2,c3] [g2,b2,d3]>").wave("supersaw").gain(0.5)'],
+    ['🎶 Mélodie', '// Mélodie\nnote("c4 d4 e4 g4 e4 d4 <c4 a4> ~").wave("tri")'],
+    ['🌊 Nappe douce', '// Nappe douce\nnote("<c4 a3 f3 g3>").slow(2).wave("sine").attack(0.5).release(2)'],
+    ['🚀 Trance', '// Trance\ns("bd*4, ~ oh ~ oh")\nnote("<a2 f2 c3 g2>*8").wave("supersaw").cutoff(1200).gain(0.5)'],
   ];
   // petit nom en français sous chaque bouton de code
   const KEY_FR = {
@@ -256,30 +259,65 @@
   ];
   const ZOOMS = [0.8, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2];
 
+  /* ---------- Les outils arrivent au fil des leçons ---------- */
+  // leçon → outils qu'elle fait découvrir (la 1re leçon : seulement ▶ Jouer et ■ Stop)
+  const TOOL_UNLOCK = {
+    'premier-son': ['snd', 'cursor', 'reset'],
+    sequences: ['sym', 'record'],
+    subdivisions: ['zoom'],
+    melodies: ['note'],
+    pistes: ['line', 'loop', 'move'],
+    alternance: ['stage'],
+    tempo: ['fx', 'tempo'],
+    effets: ['mixer'],
+  };
+  const TOOL_INFO = {
+    snd: ['Sons', 'des boutons pour écrire les sons de batterie'], cursor: ['Curseur', 'avancer, reculer, effacer et annuler'],
+    reset: ['Recommencer', 'revenir au code du début'], sym: ['Signes', 'les signes du code : guillemets, ~, *, crochets…'],
+    record: ['Enregistrer', 'garder ta musique dans un fichier (au Studio)'], zoom: ['Loupe', 'grossir ou rapetisser le code'],
+    note: ['Notes', 'do, ré, mi… à toucher'], line: ['Lignes', 'une nouvelle ligne de batterie ou de notes'],
+    loop: ['Boucles', '15 boucles toutes prêtes'], move: ['Bouger', 'monter, descendre, copier une ligne'],
+    stage: ['Mode scène', 'le code en grand avec des images qui dansent (au Studio)'], fx: ['Effets', 'plus vite, plus lent, écho…'],
+    tempo: ['Vitesse', 'le curseur de vitesse du Studio'], mixer: ['Table de mixage', 'régler chaque piste (au Studio)'],
+  };
+  const ALL_TOOLS = Object.keys(TOOL_INFO);
+  const unlockedUpTo = (idx) => new Set(LESSONS.slice(0, idx + 1).flatMap((l) => TOOL_UNLOCK[l.id] || []));
+  // jusqu'où le joueur est allé : la plus loin des leçons ouvertes ou finies
+  function reachIdx() {
+    const done = doneSet('lessons');
+    let r = Math.max(-1, store.get('reach', -1));
+    LESSONS.forEach((l, i) => { if (done.has(l.id) && i > r) r = i; });
+    return r;
+  }
+  function myTools() { return settings.toolsMode === 'all' ? new Set(ALL_TOOLS) : unlockedUpTo(Math.max(reachIdx(), 1)); }
+  const lessonOfTool = (t) => LESSONS.find((l) => (TOOL_UNLOCK[l.id] || []).includes(t));
+
   function createEditor(code, opts = {}) {
+    const tools = opts.tools || new Set(ALL_TOOLS);
+    const cats = KEY_CATS.filter((c) => tools.has(c.id));
     const root = el(`
       <div class="editor">
         <div class="ed-bar">
           <button class="ed-play" title="Jouer / mettre à jour">▶ Jouer</button>
           <button class="ed-stop" title="Arrêter">■ Stop</button>
-          <button class="ed-reset" title="Revenir au code du début" aria-label="Revenir au code du début">↺</button>
+          ${tools.has('reset') ? '<button class="ed-reset" title="Revenir au code du début" aria-label="Revenir au code du début">↺</button>' : ''}
           <span class="ed-hint only-keyboard"><span class="kbd">Ctrl</span>+<span class="kbd">Entrée</span> jouer · <span class="kbd">Ctrl</span>+<span class="kbd">.</span> stop</span>
-          <span class="ed-zoom" role="group" aria-label="Loupe : taille du code">
+          ${tools.has('zoom') ? `<span class="ed-zoom" role="group" aria-label="Loupe : taille du code">
             <button class="ed-zm" data-z="-1" title="Code plus petit" aria-label="Code plus petit">🔍−</button>
             <button class="ed-zm" data-z="1" title="Code plus grand" aria-label="Code plus grand">🔍+</button>
-          </span>
+          </span>` : ''}
         </div>
         <div class="ed-body"><pre aria-hidden="true"></pre><textarea rows="1" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Code de la musique"></textarea></div>
-        <div class="ed-tabs" role="tablist" aria-label="Boutons rapides">
-          ${KEY_CATS.map((c) => `<button class="ed-tab" role="tab" data-cat="${c.id}" tabindex="-1"><span aria-hidden="true">${c.icon}</span><small>${c.name}</small></button>`).join('')}
-          <span class="ed-quick"><span class="ed-quick-l">Curseur :</span>
+        ${cats.length || tools.has('cursor') ? `<div class="ed-tabs" role="tablist" aria-label="Boutons rapides">
+          ${cats.map((c) => `<button class="ed-tab" role="tab" data-cat="${c.id}" tabindex="-1"><span aria-hidden="true">${c.icon}</span><small>${c.name}</small></button>`).join('')}
+          ${tools.has('cursor') ? `<span class="ed-quick"><span class="ed-quick-l">Curseur :</span>
             <button class="key act" data-act="left" tabindex="-1" aria-label="Curseur à gauche">◀</button>
             <button class="key act" data-act="right" tabindex="-1" aria-label="Curseur à droite">▶</button>
             <button class="key act" data-act="back" tabindex="-1" aria-label="Effacer">⌫</button>
             <button class="key act" data-act="undo" tabindex="-1" aria-label="Annuler">↶</button>
-          </span>
-        </div>
-        <div class="ed-keys" aria-label="Touches magiques"></div>
+          </span>` : ''}
+        </div>` : ''}
+        ${cats.length ? '<div class="ed-keys" aria-label="Touches magiques"></div>' : ''}
         <canvas class="ed-viz"></canvas>
         <div class="ed-msg" role="status"></div>
       </div>`);
@@ -332,8 +370,9 @@
 
     // Touches magiques : insèrent un symbole, un son, un effet ou une boucle sans faire disparaître le clavier du téléphone
     const keys = $('.ed-keys', root), tabs = $('.ed-tabs', root);
-    let cat = opts.keyTab || (opts.notes ? 'note' : 'snd');
+    let cat = [opts.keyTab, opts.notes ? 'note' : 'snd', ...cats.map((c) => c.id)].find((id) => id && cats.some((c) => c.id === id));
     function showCat(id) {
+      if (!keys) return;
       cat = id;
       const c = KEY_CATS.find((x) => x.id === id);
       keys.innerHTML = c.keys.map((k, i) => `<button class="key ${k.cls || ''}" data-i="${i}"${k.t && !k.line ? ` data-k="${esc(k.t)}"` : ''} tabindex="-1"${k.aria ? ` aria-label="${esc(k.aria)}"` : ''}>${esc(k.label || k.t)}${!k.label && KEY_FR[k.t] ? `<small>${KEY_FR[k.t]}</small>` : ''}</button>`).join('');
@@ -341,14 +380,14 @@
       keys.scrollTop = 0;
     }
     showCat(cat);
-    tabs.addEventListener('pointerdown', (e) => { if (e.target.closest('.ed-tab, .key')) e.preventDefault(); });
-    tabs.addEventListener('click', (e) => {
+    if (tabs) tabs.addEventListener('pointerdown', (e) => { if (e.target.closest('.ed-tab, .key')) e.preventDefault(); });
+    if (tabs) tabs.addEventListener('click', (e) => {
       const q = e.target.closest('[data-act]'); if (q) { moveAction(q.dataset.act, document.activeElement === ta); return; }
       const b = e.target.closest('.ed-tab'); if (b) showCat(b.dataset.cat);
     });
-    keys.addEventListener('pointerdown', (e) => { if (e.target.closest('.key')) e.preventDefault(); });
+    if (keys) keys.addEventListener('pointerdown', (e) => { if (e.target.closest('.key')) e.preventDefault(); });
     const lineBounds = (v, pos) => { const a = v.lastIndexOf('\n', pos - 1) + 1; let b = v.indexOf('\n', pos); if (b < 0) b = v.length; return [a, b]; };
-    keys.addEventListener('click', (e) => {
+    if (keys) keys.addEventListener('click', (e) => {
       const kb = e.target.closest('.key'); if (!kb) return;
       const k = KEY_CATS.find((x) => x.id === cat).keys[+kb.dataset.i];
       const focused = document.activeElement === ta;
@@ -439,7 +478,7 @@
     }
 
     // Loupe : grossir ou rapetisser le code (gardé dans les réglages)
-    $('.ed-zoom', root).addEventListener('click', (e) => {
+    if ($('.ed-zoom', root)) $('.ed-zoom', root).addEventListener('click', (e) => {
       const b = e.target.closest('.ed-zm'); if (!b) return;
       let i = ZOOMS.indexOf(settings.codeZoom); if (i < 0) i = 2;
       i = Math.max(0, Math.min(ZOOMS.length - 1, i + +b.dataset.z));
@@ -465,7 +504,8 @@
     $('.ed-play', root).addEventListener('click', () => (opts.onRun ? opts.onRun(ed) : ed.play()));
     $('.ed-stop', root).addEventListener('click', () => window.Pulse.stop());
     // ↺ remplace tout le code : on demande d'abord (et ↶ Annuler peut encore le rattraper)
-    $('.ed-reset', root).addEventListener('click', () => {
+    if ($('.ed-reset', root)) $('.ed-reset', root).addEventListener('click', () => {
+      const original = opts.resetTo || code;
       if (ta.value === original) return;
       confirmSheet('↺ Revenir au début ?', 'Ton code sera remplacé par le code du début. (Si tu changes d\'avis après, le bouton ↶ sous le code le rattrape.)', 'Oui, revenir au début',
         () => { ed.setCode(original); ed.msg('', ''); });
@@ -789,7 +829,7 @@ s("bd*4")
 s("~ cp").fast(2)
 s("hh*8").gain("0.4 0.15")
 note("<c2 eb2 ab1 bb1>*4").wave("saw").cutoff(700)
-note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
+note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: myTools() });
     $('#hero-editor').appendChild(ed.root);
   }
 
@@ -841,10 +881,17 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
       </article></div>`;
 
     const wrap = $('.lesson-blocks');
+    if (idx > store.get('reach', -1)) store.set('reach', idx);
+    const tools = settings.toolsMode === 'all' ? new Set(ALL_TOOLS) : unlockedUpTo(Math.max(idx, reachIdx()));
+    const fresh = TOOL_UNLOCK[lesson.id] || [];
+    if (fresh.length) {
+      wrap.appendChild(el(`<div class="new-tools"><div class="eyebrow">Nouveau !</div>
+        <ul>${fresh.map((t) => `<li><strong>${TOOL_INFO[t][0]}</strong> : ${TOOL_INFO[t][1]}</li>`).join('')}</ul></div>`));
+    }
     lesson.blocks.forEach((b) => {
       if (b.type === 'text') wrap.appendChild(el(`<div class="prose">${b.html}</div>`));
       else if (b.type === 'tip') wrap.appendChild(el(bip(b.html)));
-      else if (b.type === 'code') wrap.appendChild(createEditor(b.code, { notes: usesNotes(b.code) && !/s\(/.test(b.code) }).root);
+      else if (b.type === 'code') wrap.appendChild(createEditor(b.code, { tools, fresh, notes: usesNotes(b.code) && !/s\(/.test(b.code) }).root);
       else if (b.type === 'sounds') {
         const pads = el(`<div class="sound-pads">${b.items.map(([n, l]) => `<button class="pad" data-s="${n}"><strong>${n}</strong><span>${l}</span></button>`).join('')}</div>`);
         pads.addEventListener('click', (e) => {
@@ -863,6 +910,12 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
   }
 
   /* ---------- Défis ---------- */
+  // la leçon qui prépare chaque défi (pour savoir quels outils montrer)
+  const EX_LESSON = {
+    'ex-coeur': 'premier-son', 'ex-boomtchak': 'sequences', 'ex-hh': 'subdivisions', 'ex-melodie': 'melodies',
+    'ex-groupe': 'pistes', 'ex-alterne': 'alternance', 'ex-accord': 'gammes', 'ex-acid': 'timbre',
+    'ex-house': 'effets', 'ex-gamme': 'gammes', 'ex-poly': 'polyrythmes', 'ex-morceau': 'performance',
+  };
   let exFilter = 'tous';
   function renderExercises(id) {
     if (id) return renderExercise(id);
@@ -920,9 +973,11 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
 
     const draftKey = 'draft:' + ex.id;
     const notes = /note\(/.test(ex.starter) && !/s\(/.test(ex.starter);
-    const ed = createEditor(store.get(draftKey, ex.starter), { notes, onChange: (c) => store.set(draftKey, c), onRun: (e) => check(e) });
+    // les outils : ceux déjà découverts, et ceux de la leçon qui prépare ce défi
+    const exLesson = LESSONS.findIndex((l) => l.id === EX_LESSON[ex.id]);
+    const exTools = settings.toolsMode === 'all' ? new Set(ALL_TOOLS) : unlockedUpTo(Math.max(reachIdx(), exLesson, 1));
     // le bouton ↺ revient au code de départ du défi, pas au brouillon
-    $('.ed-reset', ed.root).addEventListener('click', () => ed.setCode(ex.starter));
+    const ed = createEditor(store.get(draftKey, ex.starter), { tools: exTools, resetTo: ex.starter, notes, onChange: (c) => store.set(draftKey, c), onRun: (e) => check(e) });
     $('#ex-editor').appendChild(ed.root);
     const fb = $('#ex-fb');
 
@@ -1114,6 +1169,9 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
 
   function renderStudio() {
     const saved = store.get('studio', null);
+    const tools = myTools();
+    const locked = ALL_TOOLS.filter((t) => !tools.has(t));
+    const hide = (t) => (tools.has(t) ? '' : ' hidden');
     view.innerHTML = `<div class="container">
       <div class="page-head fade-in">
         <div class="eyebrow">Jouer librement</div>
@@ -1128,10 +1186,11 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
           </div>
           <div id="studio-editor"></div>
           <div class="studio-tools">
-            <div class="tempo"><label for="tempo">🐢 Vitesse 🐇</label><input type="range" id="tempo" min="60" max="180" step="1"><output id="tempo-out"></output></div>
-            <button class="btn rec-btn" id="rec-btn" title="Enregistrer la musique dans un fichier .wav">⏺ Enregistrer</button>
-            <button class="btn mix-btn" id="mix-btn" title="Régler le volume, l'écho, la réverb… de chaque piste">🎚️ Table de mixage</button>
-            <button class="btn btn-stage" id="stage-btn" title="Le code en grand, avec des images qui bougent avec la musique">🎬 Mode scène</button>
+            <div class="tempo"${hide('tempo')}><label for="tempo">🐢 Vitesse 🐇</label><input type="range" id="tempo" min="60" max="180" step="1"><output id="tempo-out"></output></div>
+            <button class="btn rec-btn" id="rec-btn"${hide('record')} title="Enregistrer la musique dans un fichier .wav">⏺ Enregistrer</button>
+            <button class="btn mix-btn" id="mix-btn"${hide('mixer')} title="Régler le volume, l'écho, la réverb… de chaque piste">🎚️ Table de mixage</button>
+            <button class="btn btn-stage" id="stage-btn"${hide('stage')} title="Le code en grand, avec des images qui bougent avec la musique">🎬 Mode scène</button>
+            ${locked.length ? `<button class="btn btn-ghost locked-btn" id="locked-btn">🔒 ${locked.length} outil${locked.length > 1 ? 's' : ''} à découvrir</button>` : ''}
           </div>
         </div>
         <aside class="cheat">
@@ -1141,7 +1200,7 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
         </aside>
       </div></div>`;
 
-    const ed = createEditor(saved || '// 🥁 Ma batterie\nbpm(110)\ns("bd hh sd hh")\n', { keyTab: 'loop', onChange: (c) => { store.set('studio', c); syncTempo(); } });
+    const ed = createEditor(saved || '// Ma batterie\nbpm(110)\ns("bd hh sd hh")\n', { tools, keyTab: 'loop', onChange: (c) => { store.set('studio', c); syncTempo(); } });
     $('#studio-editor').appendChild(ed.root);
     const ta = $('textarea', ed.root);
     const tempo = $('#tempo'), tout = $('#tempo-out');
@@ -1193,6 +1252,15 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
     });
     $('#stage-btn').addEventListener('click', () => { openStage(ed); bump('stage'); });
     $('#mix-btn').addEventListener('click', openMixer);
+    if ($('#locked-btn')) $('#locked-btn').addEventListener('click', () => {
+      const sh = openSheet(`<h2>🔒 Outils à découvrir <button class="btn-icon" data-close aria-label="Fermer">✕</button></h2>
+        <p class="muted">Chaque leçon te fait découvrir un nouvel outil. Ils apparaissent ici au fur et à mesure.</p>
+        <ul class="locked-list">${locked.map((t) => { const l = lessonOfTool(t); return `<li><strong>${TOOL_INFO[t][0]}</strong> : ${TOOL_INFO[t][1]}
+          ${l ? `<br><a href="#apprendre/${l.id}" data-close>Leçon ${LESSONS.indexOf(l) + 1} · ${esc(l.title)} →</a>` : ''}</li>`; }).join('')}</ul>
+        <p class="muted" style="font-size:.92rem">Tu connais déjà le live coding ?</p>
+        <button class="btn" data-all>Tout débloquer maintenant</button>`, 'Outils à découvrir');
+      $('[data-all]', sh).addEventListener('click', () => { settings.toolsMode = 'all'; saveSettings(); sh.close(); renderStudio(); toast('Tous les outils sont là !'); });
+    });
     updateMixButtons();
   }
 

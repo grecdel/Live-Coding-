@@ -78,3 +78,8 @@ Le SDK Android n'est pas nécessaire. Le script télécharge les outils depuis M
 **Signature** : aucune clé n'est rangée dans le dépôt. Sur un ordinateur, `build.sh` crée la première fois une clé de test dans `~/.config/pulse-code/debug.p12` et la réutilise ensuite (les nouvelles versions s'installent alors par-dessus les anciennes). Une autre clé peut être donnée via `PULSE_KEYSTORE`, `PULSE_STOREPASS` et `PULSE_KEYALIAS`. Sur GitHub, l'APK est signé avec la clé d'envoi si les secrets existent, sinon avec une clé jetable.
 
 **Nom** : l'appli s'appelle **Pulse Code** ; son identifiant Android (définitif une fois sur Google Play) est `io.github.grecdel.pulsecode`.
+
+## Outils progressifs et icônes maison
+- Les boutons de l'éditeur (sons, signes, notes, boucles, table de mixage, mode scène…) apparaissent au fil des leçons
+  (`TOOL_UNLOCK` dans `js/app.js`). Réglages → « Les outils du code » → « Tous tout de suite » les donne tous d'un coup.
+- `js/icons.js` : icônes SVG dessinées pour Pulse, qui remplacent automatiquement les émoticônes du téléphone.
