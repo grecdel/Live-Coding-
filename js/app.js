@@ -17,7 +17,15 @@
   const euro = (n) => (n === 0 ? 'Gratuit' : n.toLocaleString('fr-FR') + ' €');
 
   const store = {
-    get(k, d) { try { const v = localStorage.getItem('pulse:' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    get(k, d) {
+      try {
+        const v = localStorage.getItem('pulse:' + k); if (!v) return d;
+        const x = JSON.parse(v);
+        // une valeur abîmée (mauvais type) ne doit pas casser l'appli
+        if (d !== undefined && d !== null && (x === null || Array.isArray(d) !== Array.isArray(x) || typeof x !== typeof d)) return d;
+        return x;
+      } catch (e) { return d; }
+    },
     set(k, v) { try { localStorage.setItem('pulse:' + k, JSON.stringify(v)); } catch (e) { /* stockage indisponible */ } },
     clear() { try { Object.keys(localStorage).filter((k) => k.startsWith('pulse:')).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* */ } },
   };
@@ -55,6 +63,7 @@
     const root = document.documentElement;
     if (settings.theme === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', settings.theme);
     root.setAttribute('data-size', settings.size);
+    root.style.setProperty('--code-zoom', settings.codeZoom || 1);
     window.Pulse.setVolume(settings.volume);
     const dark = settings.theme === 'dark' || (settings.theme === 'auto' && !window.matchMedia('(prefers-color-scheme: light)').matches);
     const meta = $('meta[name="theme-color"]'); if (meta) meta.content = dark ? '#0b0b14' : '#f7f6fc';
@@ -199,6 +208,42 @@
   const KEY_SYMBOLS = ['"', '~', '*', '[', ']', '<', '>', ',', '.', '(', ')'];
   const KEY_DRUMS = ['bd', 'sd', 'hh', 'oh', 'cp', 'rim', 'lt', 'cb'];
   const KEY_NOTES = ['c3', 'd3', 'e3', 'f3', 'g3', 'a3', 'b3', 'c4'];
+  // Boutons rapides, rangés par catégories : on écrit sans le clavier du téléphone
+  const KEY_LOOPS = [
+    ['🥁 Batterie de base', '// 🥁 Batterie de base\ns("bd hh sd hh")'],
+    ['🎸 Rock', '// 🎸 Rock\ns("bd ~ bd sd, hh*8")'],
+    ['🧢 Hip-hop', '// 🧢 Hip-hop\nbpm(90)\ns("bd ~ ~ bd sd ~ bd ~, hh*8").gain(0.9)'],
+    ['⚡ Techno', '// ⚡ Techno\ns("bd*4, ~ hh ~ hh, ~ cp")'],
+    ['🏠 House', '// 🏠 House\ns("bd*4, ~ oh ~ oh, ~ cp ~ cp")'],
+    ['💃 Disco', '// 💃 Disco\ns("bd*4, hh*8, ~ sd ~ sd, ~ ~ ~ oh")'],
+    ['🌴 Reggaeton', '// 🌴 Reggaeton\ns("bd ~ ~ bd ~ ~ bd ~, ~ ~ ~ sd ~ ~ sd ~")'],
+    ['🥁 Toms africains', '// 🥁 Toms\ns("lt ~ mt lt ~ ht mt ~, ~ cb ~ cb")'],
+    ['🔊 Basse', '// 🔊 Basse\nnote("c2 c2 eb2 g1").wave("saw").cutoff(600)'],
+    ['🦖 Grosse basse', '// 🦖 Grosse basse\nnote("c1*8").wave("square").cutoff("<300 600 900 1500>")'],
+    ['🌀 Arpège', '// 🌀 Arpège\nnote("c4 e4 g4 c5 g4 e4").fast(2).wave("tri").delay(0.4)'],
+    ['🎹 Accords', '// 🎹 Accords\nnote("<[c3,e3,g3] [a2,c3,e3] [f2,a2,c3] [g2,b2,d3]>").wave("supersaw").gain(0.5)'],
+    ['🎶 Mélodie', '// 🎶 Mélodie\nnote("0 2 4 7 4 2 <5 9> ~").scale("c:major").transpose(12).wave("tri")'],
+    ['🌊 Nappe douce', '// 🌊 Nappe douce\nnote("<c4 a3 f3 g3>").slow(2).wave("sine").attack(0.5).release(2)'],
+    ['🚀 Trance', '// 🚀 Trance\nbpm(138)\ns("bd*4, ~ oh ~ oh")\nnote("<a2 f2 c3 g2>*8").wave("supersaw").cutoff(1200).gain(0.5)'],
+  ];
+  const KEY_CATS = [
+    { id: 'sym', icon: '🔣', name: 'Symboles', keys: KEY_SYMBOLS.map((k) => ({ t: k })) },
+    { id: 'snd', icon: '🥁', name: 'Sons', keys: [...KEY_DRUMS, 'mt', 'ht', 'cr', '~'].map((k) => ({ t: k, word: 1, cls: 'snd' })) },
+    { id: 'note', icon: '🎹', name: 'Notes', keys: [...KEY_NOTES, 'd4', 'e4', 'c2', 'g2', 'eb3', '~'].map((k) => ({ t: k, word: 1, cls: 'snd' })) },
+    { id: 'fx', icon: '✨', name: 'Effets', keys: ['.fast(2)', '.slow(2)', '.gain(0.5)', '.delay(0.5)', '.pan("-1 1")', '.wave("saw")', '.wave("sine")', '.cutoff(800)', '.speed(1.5)', '.transpose(12)', '.attack(0.3)', '.release(1)']
+      .map((k) => ({ t: k, meth: 1, cls: 'fx' })) },
+    { id: 'line', icon: '🧱', name: 'Lignes', keys: ['s("bd sd")', 'note("c3 e3 g3")', 'bpm(120)', '// ']
+      .map((k) => ({ t: k, line: 1, cls: 'fx' })) },
+    { id: 'loop', icon: '🔁', name: 'Boucles', keys: KEY_LOOPS.map(([l, c]) => ({ t: c, label: l, line: 1, cls: 'loop' })) },
+    { id: 'move', icon: '✋', name: 'Bouger', keys: [
+      { act: 'left', label: '◀', aria: 'Curseur à gauche' }, { act: 'right', label: '▶', aria: 'Curseur à droite' },
+      { act: 'up', label: '▲', aria: 'Ligne du dessus' }, { act: 'down', label: '▼', aria: 'Ligne du dessous' },
+      { act: 'enter', label: '⏎', aria: 'Nouvelle ligne' }, { act: 'back', label: '⌫', aria: 'Effacer' },
+      { act: 'undo', label: '↶ Annuler' }, { act: 'redo', label: '↷ Refaire' },
+      { act: 'dup', label: '⧉ Copier la ligne' }, { act: 'del', label: '🗑 Effacer la ligne' },
+    ].map((k) => Object.assign({ cls: 'act' }, k)) },
+  ];
+  const ZOOMS = [0.8, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2];
 
   function createEditor(code, opts = {}) {
     const root = el(`
@@ -208,13 +253,16 @@
           <button class="ed-stop" title="Arrêter">■ Stop</button>
           <button class="ed-reset" title="Revenir au code du début" aria-label="Revenir au code du début">↺</button>
           <span class="ed-hint only-keyboard"><span class="kbd">Ctrl</span>+<span class="kbd">Entrée</span> jouer · <span class="kbd">Ctrl</span>+<span class="kbd">.</span> stop</span>
+          <span class="ed-zoom" role="group" aria-label="Loupe : taille du code">
+            <button class="ed-zm" data-z="-1" title="Code plus petit" aria-label="Code plus petit">🔍−</button>
+            <button class="ed-zm" data-z="1" title="Code plus grand" aria-label="Code plus grand">🔍+</button>
+          </span>
         </div>
         <div class="ed-body"><pre aria-hidden="true"></pre><textarea rows="1" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Code de la musique"></textarea></div>
-        <div class="ed-keys" aria-label="Touches magiques">
-          ${KEY_SYMBOLS.map((k) => `<button class="key" data-k="${esc(k)}" tabindex="-1">${esc(k)}</button>`).join('')}
-          <span class="sep"></span>
-          ${(opts.notes ? KEY_NOTES : KEY_DRUMS).map((k) => `<button class="key snd" data-k="${k}" data-word="1" tabindex="-1">${k}</button>`).join('')}
+        <div class="ed-tabs" role="tablist" aria-label="Boutons rapides">
+          ${KEY_CATS.map((c) => `<button class="ed-tab" role="tab" data-cat="${c.id}" tabindex="-1"><span aria-hidden="true">${c.icon}</span> ${c.name}</button>`).join('')}
         </div>
+        <div class="ed-keys" aria-label="Touches magiques"></div>
         <canvas class="ed-viz"></canvas>
         <div class="ed-msg" role="status"></div>
       </div>`);
@@ -225,7 +273,7 @@
       root, canvas: $('canvas', root), pre: $('pre', root), hadError: false, gen: 0, playedCode: null,
       getCode: () => ta.value,
       refresh: () => sync(),
-      setCode(c) { ta.value = c; sync(); },
+      setCode(c) { if (c !== ta.value && ed.remember) ed.remember(); ta.value = c; sync(); },
       msg(text, kind, fix) {
         msgEl.innerHTML = '';
         if (text) {
@@ -255,27 +303,121 @@
       if (opts.onChange) opts.onChange(ta.value);
     }
 
-    // Touches magiques : insèrent un symbole ou un son sans faire disparaître le clavier du téléphone
-    const keys = $('.ed-keys', root);
+    // Historique pour « Annuler » / « Refaire »
+    const undoStack = [], redoStack = [];
+    let typing = null;
+    const remember = () => {
+      if (undoStack[undoStack.length - 1] !== ta.value) { undoStack.push(ta.value); if (undoStack.length > 150) undoStack.shift(); }
+      redoStack.length = 0;
+    };
+    ed.remember = remember;
+    ta.addEventListener('beforeinput', () => { if (!typing) remember(); clearTimeout(typing); typing = setTimeout(() => { typing = null; }, 900); });
+
+    // Touches magiques : insèrent un symbole, un son, un effet ou une boucle sans faire disparaître le clavier du téléphone
+    const keys = $('.ed-keys', root), tabs = $('.ed-tabs', root);
+    let cat = opts.keyTab || (opts.notes ? 'note' : 'snd');
+    function showCat(id) {
+      cat = id;
+      const c = KEY_CATS.find((x) => x.id === id);
+      keys.innerHTML = c.keys.map((k, i) => `<button class="key ${k.cls || ''}" data-i="${i}"${k.t && !k.line ? ` data-k="${esc(k.t)}"` : ''} tabindex="-1"${k.aria ? ` aria-label="${esc(k.aria)}"` : ''}>${esc(k.label || k.t)}</button>`).join('');
+      $$('.ed-tab', tabs).forEach((b) => { const on = b.dataset.cat === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+      keys.scrollLeft = 0;
+    }
+    showCat(cat);
+    tabs.addEventListener('pointerdown', (e) => { if (e.target.closest('.ed-tab')) e.preventDefault(); });
+    tabs.addEventListener('click', (e) => { const b = e.target.closest('.ed-tab'); if (b) showCat(b.dataset.cat); });
     keys.addEventListener('pointerdown', (e) => { if (e.target.closest('.key')) e.preventDefault(); });
+    const lineBounds = (v, pos) => { const a = v.lastIndexOf('\n', pos - 1) + 1; let b = v.indexOf('\n', pos); if (b < 0) b = v.length; return [a, b]; };
     keys.addEventListener('click', (e) => {
-      const k = e.target.closest('.key'); if (!k) return;
-      let txt = k.dataset.k;
+      const kb = e.target.closest('.key'); if (!kb) return;
+      const k = KEY_CATS.find((x) => x.id === cat).keys[+kb.dataset.i];
       const focused = document.activeElement === ta;
-      let s = focused ? ta.selectionStart : ta.value.length, en = focused ? ta.selectionEnd : ta.value.length;
-      if (!focused && /\)\s*$/.test(ta.value)) {
-        // pas de curseur : on vise la fin du dernier motif "…"
-        const q = ta.value.lastIndexOf('"'); if (q > 0) { s = en = q; }
+      const v = ta.value;
+      let s = focused ? ta.selectionStart : v.length, en = focused ? ta.selectionEnd : v.length;
+      if (k.act) { moveAction(k.act, focused); return; }
+      remember();
+      if (k.line) {
+        // une ligne entière (ou une boucle) : sous la ligne du curseur, ou tout en bas
+        let at = focused ? lineBounds(v, en)[1] : v.replace(/\s+$/, '').length;
+        const before = v.slice(0, at);
+        const txt = (before && !/\n$/.test(before) ? '\n' : '') + (k.cls === 'loop' && before.trim() ? '\n' : '') + k.t;
+        ta.setRangeText(txt, at, at, 'end');
+      } else if (k.meth) {
+        // un effet s'accroche au bout de la ligne : s("bd sd") → s("bd sd").fast(2)
+        let lineEnd;
+        if (focused) lineEnd = lineBounds(v, s)[1];
+        else {
+          const lines = v.split('\n'); let off = v.length;
+          for (let i = lines.length - 1; i >= 0; i--) {
+            off -= lines[i].length + (i < lines.length - 1 ? 1 : 0);
+            if (/\)\s*$/.test(lines[i]) && !/^\s*\/\//.test(lines[i])) { lineEnd = off + lines[i].length; break; }
+          }
+          if (lineEnd === undefined) lineEnd = v.length;
+        }
+        const ln = v.slice(lineBounds(v, lineEnd)[0], lineEnd);
+        const trimmed = ln.replace(/\s+$/, '');
+        const at = lineEnd - (ln.length - trimmed.length);
+        ta.setRangeText(k.t, at, at, 'end');
+      } else {
+        let txt = k.t;
+        if (!focused && /\)\s*$/.test(v)) {
+          // pas de curseur : on vise la fin du dernier motif "…"
+          const q = v.lastIndexOf('"'); if (q > 0) { s = en = q; }
+        }
+        if (k.word) {
+          const before = v.slice(0, s), after = v.slice(en);
+          if (before && !/[\s"[<,~]$/.test(before)) txt = ' ' + txt;
+          if (after && !/^[\s"\]>,*]/.test(after)) txt = txt + ' ';
+        }
+        ta.setRangeText(txt, s, en, 'end');
       }
-      if (k.dataset.word) {
-        const before = ta.value.slice(0, s), after = ta.value.slice(en);
-        if (before && !/[\s"[<,~]$/.test(before)) txt = ' ' + txt;
-        if (after && !/^[\s"\]>,*]/.test(after)) txt = txt + ' ';
-      }
-      ta.setRangeText(txt, s, en, 'end');
       sync();
       if (focused || !isTouch) ta.focus();
+      // une boucle ajoutée pendant que ça joue : on l'entend tout de suite
+      if (k.cls === 'loop') {
+        if (ed.root.classList.contains('is-active') && window.Pulse.isPlaying()) { opts.onRun ? opts.onRun(ed) : ed.play(); toast('🔁 Boucle ajoutée : ' + k.label); }
+        else toast('🔁 ' + k.label + ' ajoutée : appuie sur ▶ Jouer');
+      }
     });
+    function moveAction(act, focused) {
+      const v = ta.value;
+      let s = focused ? ta.selectionStart : v.length, en = focused ? ta.selectionEnd : v.length;
+      const put = (p) => { ta.focus(); ta.setSelectionRange(p, p); };
+      const col = s - lineBounds(v, s)[0];
+      switch (act) {
+        case 'left': put(Math.max(0, s - (s === en ? 1 : 0))); break;
+        case 'right': put(Math.min(v.length, en + (s === en ? 1 : 0))); break;
+        case 'up': { const [a] = lineBounds(v, s); if (a === 0) { put(0); break; } const [pa, pb] = lineBounds(v, a - 1); put(Math.min(pa + col, pb)); break; }
+        case 'down': { const [, b] = lineBounds(v, s); if (b >= v.length) { put(v.length); break; } const [na, nb] = lineBounds(v, b + 1); put(Math.min(na + col, nb)); break; }
+        case 'enter': remember(); ta.setRangeText('\n', s, en, 'end'); sync(); ta.focus(); break;
+        case 'back':
+          if (s === en && s === 0) break;
+          remember(); ta.setRangeText('', s === en ? s - 1 : s, en, 'end'); sync(); if (focused || !isTouch) ta.focus(); break;
+        case 'undo': case 'redo': {
+          const from = act === 'undo' ? undoStack : redoStack, to = act === 'undo' ? redoStack : undoStack;
+          if (!from.length) { toast(act === 'undo' ? 'Rien à annuler' : 'Rien à refaire'); break; }
+          to.push(v); ta.value = from.pop(); sync();
+          break;
+        }
+        case 'dup': { remember(); const [a, b] = lineBounds(v, s); const line = v.slice(a, b); ta.setRangeText('\n' + line, b, b, 'end'); sync(); if (focused || !isTouch) ta.focus(); break; }
+        case 'del': {
+          remember(); const [a, b] = lineBounds(v, s);
+          ta.setRangeText('', a > 0 ? a - 1 : a, a > 0 ? b : Math.min(v.length, b + 1), 'end'); sync(); if (focused || !isTouch) ta.focus(); break;
+        }
+      }
+    }
+
+    // Loupe : grossir ou rapetisser le code (gardé dans les réglages)
+    $('.ed-zoom', root).addEventListener('click', (e) => {
+      const b = e.target.closest('.ed-zm'); if (!b) return;
+      let i = ZOOMS.indexOf(settings.codeZoom); if (i < 0) i = 2;
+      i = Math.max(0, Math.min(ZOOMS.length - 1, i + +b.dataset.z));
+      settings.codeZoom = ZOOMS[i]; saveSettings();
+      toast('🔍 Taille du code : ' + Math.round(ZOOMS[i] * 100) + ' %');
+      window.dispatchEvent(new Event('pulse-zoom'));
+    });
+    const onZoom = () => { if (!root.isConnected) { window.removeEventListener('pulse-zoom', onZoom); return; } sync(); };
+    window.addEventListener('pulse-zoom', onZoom);
 
     ta.value = code;
     ta.addEventListener('input', sync);
@@ -310,7 +452,10 @@
     try { window.Pulse.start(); } catch (e) { ed.msg('⚠ ' + e.message, 'err'); return { ok: false, error: e.message }; }
     if (!r.tracks.length) ed.msg('Il n\'y a aucun son à jouer. Écris par exemple : s("bd sd")', 'ok');
     else if (r.warnings && r.warnings.length) {
-      ed.msg(`🤖 Je ne connais pas ${r.warnings.map((w) => '« ' + w + ' »').join(', ')} : ce son reste muet. Sons de batterie : ${window.Pulse.DRUMS.join(', ')}.`, 'err');
+      const noteBad = r.tracks.some((t) => t.kind !== 'drum' && r.warnings.some((w) => t.pat.src.toLowerCase().includes(w)));
+      ed.msg(`🤖 Je ne connais pas ${r.warnings.map((w) => '« ' + w + ' »').join(', ')} : ce son reste muet. ` +
+        (noteBad ? 'Les notes vont de a à g (c d e f g a b), avec un chiffre pour la hauteur : c3, e4… ' : '') +
+        `Sons de batterie : ${window.Pulse.DRUMS.join(', ')}.`, 'err');
     }
     stats.maxTracks = Math.max(stats.maxTracks || 0, r.tracks.length);
     bump('plays');
@@ -921,6 +1066,7 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
           <div class="studio-tools">
             <div class="tempo"><label for="tempo">🐢 Vitesse 🐇</label><input type="range" id="tempo" min="60" max="180" step="1"><output id="tempo-out"></output></div>
             <button class="btn rec-btn" id="rec-btn" title="Enregistrer la musique dans un fichier .wav">⏺ Enregistrer</button>
+            <button class="btn mix-btn" id="mix-btn" title="Régler le volume, l'écho, la réverb… de chaque piste">🎚️ Table de mixage</button>
             <button class="btn btn-stage" id="stage-btn" title="Le code en grand, avec des images qui bougent avec la musique">🎬 Mode scène</button>
           </div>
         </div>
@@ -931,7 +1077,7 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
         </aside>
       </div></div>`;
 
-    const ed = createEditor(saved || PRESETS[0].code, { onChange: (c) => { store.set('studio', c); syncTempo(); } });
+    const ed = createEditor(saved || PRESETS[0].code, { keyTab: 'loop', onChange: (c) => { store.set('studio', c); syncTempo(); } });
     $('#studio-editor').appendChild(ed.root);
     const ta = $('textarea', ed.root);
     const tempo = $('#tempo'), tout = $('#tempo-out');
@@ -951,6 +1097,9 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
     $('#presets').addEventListener('click', (e) => {
       const c = e.target.closest('.chip'); if (!c) return;
       const i = +c.dataset.i;
+      // nouveau morceau : les pistes repartent à zéro sur la table de mixage (la sortie générale reste)
+      const keepMaster = window.Pulse.getMix().master;
+      window.Pulse.resetMix(); window.Pulse.setMaster(keepMaster); saveMix(); updateMixButtons();
       ed.setCode(i < 0 ? '// Ta page blanche. Lance-toi !\nbpm(120)\ns("bd")\n' : PRESETS[i].code);
       if (i >= 0) {
         ed.play();
@@ -973,6 +1122,124 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
       toast('⏺ Ça enregistre… appuie à nouveau pour finir.');
     });
     $('#stage-btn').addEventListener('click', () => { openStage(ed); bump('stage'); });
+    $('#mix-btn').addEventListener('click', openMixer);
+    updateMixButtons();
+  }
+
+  /* ---------- Table de mixage : régler chaque piste et la sortie générale ---------- */
+  window.Pulse.loadMix(store.get('mix', null));
+  const saveMix = () => store.set('mix', window.Pulse.getMix());
+  const MIX_KNOBS = [
+    { k: 'pan', icon: '↔️', name: 'Gauche · Droite', min: -1, max: 1, step: 0.05, def: 0,
+      fmt: (v) => (Math.abs(v) < 0.03 ? 'Milieu' : (v < 0 ? 'Gauche ' : 'Droite ') + Math.round(Math.abs(v) * 100) + ' %') },
+    { k: 'echo', icon: '🏔️', name: 'Écho', min: 0, max: 1, step: 0.02, def: 0, fmt: (v) => (v ? Math.round(v * 100) + ' %' : 'Aucun') },
+    { k: 'reverb', icon: '⛪', name: 'Réverb (grande salle)', min: 0, max: 1, step: 0.02, def: 0, fmt: (v) => (v ? Math.round(v * 100) + ' %' : 'Aucune') },
+    { k: 'tone', icon: '🌗', name: 'Filtre : sourd ↔ brillant', min: 0, max: 1, step: 0.02, def: 1, fmt: (v) => (v > 0.98 ? 'Ouvert' : Math.round(v * 100) + ' %') },
+  ];
+  const EQ_KNOBS = [['low', '🐘', 'Graves'], ['mid', '🎤', 'Médiums'], ['high', '🐦', 'Aigus']];
+  const dbFmt = (v) => (v > 0 ? '+' : '') + Math.round(v) + (Math.abs(v) < 0.5 ? ' (normal)' : '');
+  function trackLabel(t) {
+    const src = t.pat ? t.pat.src : '';
+    return (t.kind === 'drum' ? '🥁 ' : '🎹 ') + (src.length > 22 ? src.slice(0, 21) + '…' : src);
+  }
+  function mixChanged() {
+    const m = window.Pulse.getMix();
+    return m.tracks.some((t) => t.mute || t.solo || t.vol !== 1 || t.pan || t.echo || t.reverb || t.tone !== 1) || m.master.low || m.master.mid || m.master.high || !m.master.comp;
+  }
+  function updateMixButtons() { $$('.mix-btn').forEach((b) => b.classList.toggle('mix-set', !!mixChanged())); }
+  function openMixer() {
+    const sh = openSheet(`<div class="mixer">
+      <h2>🎚️ Table de mixage <button class="btn-icon" data-close aria-label="Fermer">✕</button></h2>
+      <p class="muted mx-help">Chaque piste de ton code a sa ligne. Bouge les curseurs pendant que la musique joue pour entendre la différence.</p>
+      <div class="mx-tracks"></div>
+      <section class="mx-master">
+        <h3>🔈 Sortie générale</h3>
+        <label class="mx-row"><span>🔊 Volume général <output data-o="volume"></output></span>
+          <input type="range" data-g="volume" min="0" max="1" step="0.05" aria-label="Volume général"></label>
+        ${EQ_KNOBS.map(([k, ic, n]) => `<label class="mx-row"><span>${ic} ${n} <output data-o="${k}"></output></span>
+          <input type="range" data-g="${k}" min="-12" max="12" step="1" aria-label="${n}"></label>`).join('')}
+        <button class="btn mx-comp" aria-pressed="true"></button>
+        <p class="muted mx-help">🧲 Le compresseur rend le son plus régulier : les sons trop forts sont un peu adoucis.</p>
+        <button class="btn mx-reset">↺ Tout remettre comme au début</button>
+      </section></div>`, 'Table de mixage');
+    sh.classList.add('mixer-back');
+    const list = $('.mx-tracks', sh);
+    let sig = '';
+    function render() {
+      const tr = window.Pulse.getTracks(), mix = window.Pulse.getMix().tracks;
+      sig = tr.map((t) => t.index + (t.pat ? t.pat.src : '')).join('|');
+      if (!tr.length) { list.innerHTML = '<p class="mx-empty">▶ Appuie sur <strong>Jouer</strong> : tes pistes apparaîtront ici.</p>'; return; }
+      list.innerHTML = tr.map((t) => {
+        const i = t.index, m = mix[i] || {}, col = TRACK_COLORS[i % TRACK_COLORS.length];
+        return `<div class="mx-strip" data-i="${i}" style="--c:${col}">
+          <div class="mx-head"><span class="mx-num">${i + 1}</span><span class="mx-name">${esc(trackLabel(t))}</span>
+            <button class="mx-mute" aria-pressed="${!!m.mute}" title="Couper cette piste">🔇<span> Muet</span></button>
+            <button class="mx-solo" aria-pressed="${!!m.solo}" title="N'écouter que cette piste">🎧<span> Solo</span></button></div>
+          <div class="mx-vu" aria-hidden="true"><i></i></div>
+          <label class="mx-row"><span>🔊 Volume <output data-o="vol">${Math.round((m.vol ?? 1) * 100)} %</output></span>
+            <input type="range" data-k="vol" min="0" max="1.5" step="0.02" value="${m.vol ?? 1}" aria-label="Volume piste ${i + 1}"></label>
+          <details class="mx-more"><summary>🎛️ Plus de réglages</summary>
+            ${MIX_KNOBS.map((kn) => `<label class="mx-row"><span>${kn.icon} ${kn.name} <output data-o="${kn.k}">${kn.fmt(m[kn.k] ?? kn.def)}</output></span>
+              <input type="range" data-k="${kn.k}" min="${kn.min}" max="${kn.max}" step="${kn.step}" value="${m[kn.k] ?? kn.def}" aria-label="${kn.name} piste ${i + 1}"></label>`).join('')}
+          </details></div>`;
+      }).join('');
+    }
+    function renderMaster() {
+      const m = window.Pulse.getMix().master;
+      $('[data-g="volume"]', sh).value = settings.volume; $('[data-o="volume"]', sh).textContent = Math.round(settings.volume * 100) + ' %';
+      EQ_KNOBS.forEach(([k]) => { $(`[data-g="${k}"]`, sh).value = m[k]; $(`[data-o="${k}"]`, sh).textContent = dbFmt(m[k]); });
+      const c = $('.mx-comp', sh); c.setAttribute('aria-pressed', m.comp); c.textContent = m.comp ? '🧲 Compresseur : allumé' : '🧲 Compresseur : éteint';
+    }
+    render(); renderMaster();
+    const changed = () => { saveMix(); updateMixButtons(); };
+    list.addEventListener('input', (e) => {
+      const r = e.target.closest('input[data-k]'); if (!r) return;
+      const i = +r.closest('.mx-strip').dataset.i, k = r.dataset.k, v = +r.value;
+      window.Pulse.setMix(i, { [k]: v });
+      const kn = MIX_KNOBS.find((x) => x.k === k);
+      $(`output[data-o="${k}"]`, r.closest('.mx-row')).textContent = kn ? kn.fmt(v) : Math.round(v * 100) + ' %';
+      changed();
+    });
+    // double-toucher un curseur le remet à sa place
+    list.addEventListener('dblclick', (e) => {
+      const r = e.target.closest('input[data-k]'); if (!r) return;
+      const kn = MIX_KNOBS.find((x) => x.k === r.dataset.k); r.value = kn ? kn.def : 1; r.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    list.addEventListener('click', (e) => {
+      const b = e.target.closest('.mx-mute, .mx-solo'); if (!b) return;
+      const i = +b.closest('.mx-strip').dataset.i, k = b.classList.contains('mx-mute') ? 'mute' : 'solo';
+      const on = b.getAttribute('aria-pressed') !== 'true';
+      window.Pulse.setMix(i, { [k]: on }); b.setAttribute('aria-pressed', on);
+      changed();
+    });
+    sh.addEventListener('input', (e) => {
+      const r = e.target.closest('input[data-g]'); if (!r) return;
+      if (r.dataset.g === 'volume') { settings.volume = +r.value; saveSettings(); }
+      else window.Pulse.setMaster({ [r.dataset.g]: +r.value });
+      renderMaster(); changed();
+    });
+    $('.mx-comp', sh).addEventListener('click', () => { window.Pulse.setMaster({ comp: !window.Pulse.getMix().master.comp }); renderMaster(); changed(); });
+    $('.mx-reset', sh).addEventListener('click', () => {
+      window.Pulse.resetMix(); settings.volume = 0.7; saveSettings(); render(); renderMaster(); changed();
+      toast('↺ Table de mixage remise à zéro');
+    });
+    // vumètres qui bougent avec le son, et nouvelles pistes quand le code change
+    let raf = 0;
+    const loop = () => {
+      if (!sh.isConnected) { cancelAnimationFrame(raf); return; }
+      const tr = window.Pulse.getTracks();
+      const now = tr.map((t) => t.index + (t.pat ? t.pat.src : '')).join('|');
+      if (now !== sig && !list.contains(document.activeElement)) render();
+      $$('.mx-strip', list).forEach((st) => {
+        const lv = window.Pulse.isPlaying() ? window.Pulse.meter(+st.dataset.i) : 0;
+        const bar = $('.mx-vu i', st), old = +bar.dataset.l || 0, l = Math.max(lv, old * 0.88);
+        bar.dataset.l = l; bar.style.transform = `scaleX(${Math.min(1, Math.sqrt(l)).toFixed(3)})`;
+        bar.parentNode.classList.toggle('hot', l > 0.95);
+      });
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    bump('mixer');
   }
 
   /* ---------- Mode scène : le code en grand sur des images qui dansent ---------- */
@@ -983,6 +1250,7 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
       <canvas class="stage-bg" aria-hidden="true"></canvas>
       <div class="stage-top"><span class="stage-title"><span class="neon-only glitch" data-t="PULSE CODE">PULSE CODE</span><span class="rainbow-only">🎬 Mode scène</span></span><span class="stage-info" aria-live="off"></span>
         <button class="btn stage-look" title="Changer le style de la scène"></button>
+        <button class="btn mix-btn stage-mix" title="Table de mixage" aria-label="Table de mixage">🎚️<span class="wide-only"> Mixage</span></button>
         <button class="btn stage-exit">✕ Quitter<span class="wide-only"> la scène</span></button></div>
       <div class="stage-main">
         <div class="stage-code"></div>
@@ -1222,9 +1490,8 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
             }
             const on = x <= px && px < x + ew;
             g.globalAlpha = on ? 0.7 : 0.3; g.fillStyle = col;
-            g.shadowColor = col; g.shadowBlur = on ? 14 : 0;
+            if (on) { g.globalAlpha = 0.25; roundRect(g, x - 4, y + dy - 11, ew + 8, 22, 11); g.fill(); g.globalAlpha = 0.75; }
             roundRect(g, x, y + dy - 7, ew, 14, 7); g.fill();
-            g.shadowBlur = 0;
           }
         }
       });
@@ -1254,11 +1521,12 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
         const base = H * 0.86, amp = H * 0.1;
         const gr = g.createLinearGradient(0, 0, W, 0);
         gr.addColorStop(0, '#a78bfa'); gr.addColorStop(0.5, '#22d3ee'); gr.addColorStop(1, '#f472b6');
-        g.globalAlpha = 0.9; g.strokeStyle = gr; g.lineWidth = 3; g.shadowColor = '#22d3ee'; g.shadowBlur = 12;
+        g.strokeStyle = gr;
         g.beginPath();
         const step = scope.length / W;
-        for (let x = 0; x < W; x += 2) { const yv = base + ((scope[Math.floor(x * step)] - 128) / 128) * amp; x ? g.lineTo(x, yv) : g.moveTo(x, yv); }
-        g.stroke(); g.shadowBlur = 0;
+        for (let x = 0; x < W; x += 3) { const yv = base + ((scope[Math.floor(x * step)] - 128) / 128) * amp; x ? g.lineTo(x, yv) : g.moveTo(x, yv); }
+        g.globalAlpha = 0.2; g.lineWidth = 9; g.stroke();   // halo (plus léger qu'un flou)
+        g.globalAlpha = 0.9; g.lineWidth = 3; g.stroke();
       }
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
       flash *= 0.9;
@@ -1267,9 +1535,15 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
     setLook(look);
     frame();
 
-    const onKey = (e) => { if (e.key === 'Escape' && !document.fullscreenElement) close(); };
+    const onKey = (e) => { if (e.key === 'Escape' && !document.fullscreenElement && !document.querySelector('.sheet-back')) close(); };
     const onFs = () => { /* sortie du plein écran par Échap : on reste sur la scène */ };
-    function close() {
+    // bouton « retour » du téléphone : il ferme la scène (et pas le Studio)
+    history.pushState({ stage: 1 }, '');
+    const onPop = () => close(true);
+    window.addEventListener('popstate', onPop);
+    function close(fromBack) {
+      window.removeEventListener('popstate', onPop);
+      if (fromBack !== true && history.state && history.state.stage) history.back();
       cancelAnimationFrame(raf);
       hitListeners.delete(onHit);
       neonOn = false;
@@ -1283,7 +1557,8 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
       ed.refresh();
       closeStage = null;
     }
-    $('.stage-exit', stage).addEventListener('click', close);
+    $('.stage-exit', stage).addEventListener('click', () => close());
+    $('.stage-mix', stage).addEventListener('click', openMixer); updateMixButtons();
     document.addEventListener('keydown', onKey);
     document.addEventListener('fullscreenchange', onFs);
     closeStage = close;

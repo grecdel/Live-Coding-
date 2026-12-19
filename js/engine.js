@@ -268,17 +268,38 @@
      4. AUDIO
      --------------------------------------------------------------------- */
   let ctx = null, master = null, analyser = null, delayIn = null, delayNode = null, noiseBuf = null;
+  let reverbIn = null, eq = null, comp = null;
+
+  /* ---------- Table de mixage : une tranche par piste + la sortie générale ---------- */
+  const MIX_DEFAULT = { vol: 1, mute: false, solo: false, pan: 0, echo: 0, reverb: 0, tone: 1 };
+  const MASTER_DEFAULT = { low: 0, mid: 0, high: 0, comp: true };
+  const MAX_BUSES = 16;
+  let mixState = [];                       // réglages voulus, par numéro de piste
+  let masterState = Object.assign({}, MASTER_DEFAULT);
+  const buses = [];                        // nœuds audio, créés à la demande et réutilisés
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, Number(v) || 0));
+  const mixOf = (i) => mixState[i] || (mixState[i] = Object.assign({}, MIX_DEFAULT));
+  const toneHz = (t) => 180 * Math.pow(20000 / 180, clamp(t, 0, 1));
 
   function ensureAudio() {
     if (ctx) return ctx;
     const AC = global.AudioContext || global.webkitAudioContext;
     if (!AC) throw new Error('Ton navigateur ne supporte pas Web Audio.');
     ctx = new AC();
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -12; comp.ratio.value = 4;
+    comp = ctx.createDynamicsCompressor();
     master = ctx.createGain(); master.gain.value = 0.7;
     analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
-    master.connect(comp); comp.connect(analyser); analyser.connect(ctx.destination);
+    // égaliseur 3 bandes : graves, médiums, aigus
+    const low = ctx.createBiquadFilter(); low.type = 'lowshelf'; low.frequency.value = 200;
+    const mid = ctx.createBiquadFilter(); mid.type = 'peaking'; mid.frequency.value = 1000; mid.Q.value = 0.8;
+    const high = ctx.createBiquadFilter(); high.type = 'highshelf'; high.frequency.value = 4000;
+    eq = { low, mid, high };
+    master.connect(low); low.connect(mid); mid.connect(high); high.connect(comp);
+    // limiteur de sécurité, toujours allumé : aucun son ne peut devenir trop fort
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -4; limiter.knee.value = 0; limiter.ratio.value = 20;
+    limiter.attack.value = 0.002; limiter.release.value = 0.15;
+    comp.connect(limiter); limiter.connect(analyser); analyser.connect(ctx.destination);
 
     delayIn = ctx.createGain();
     delayNode = ctx.createDelay(2);
@@ -290,7 +311,103 @@
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = noiseBuf.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+
+    // réverbération (« écho de salle ») fabriquée avec du bruit qui s'éteint : pas de fichier son
+    reverbIn = ctx.createGain();
+    const conv = ctx.createConvolver();
+    const len = Math.floor(ctx.sampleRate * 2.4), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = ir.getChannelData(c);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+    }
+    conv.buffer = ir;
+    const rvOut = ctx.createGain(); rvOut.gain.value = 0.55;
+    reverbIn.connect(conv); conv.connect(rvOut); rvOut.connect(master);
+    applyMaster();
     return ctx;
+  }
+
+  function applyMaster() {
+    if (!ctx) return;
+    const now = ctx.currentTime, m = masterState;
+    eq.low.gain.setTargetAtTime(m.low, now, 0.03);
+    eq.mid.gain.setTargetAtTime(m.mid, now, 0.03);
+    eq.high.gain.setTargetAtTime(m.high, now, 0.03);
+    // compresseur coupé = réglé pour ne presque rien faire
+    comp.threshold.setTargetAtTime(m.comp ? -12 : 0, now, 0.03);
+    comp.ratio.setTargetAtTime(m.comp ? 4 : 1, now, 0.03);
+  }
+
+  // la tranche d'une piste : volume → gauche/droite → filtre → vumètre → sortie, + envois écho et réverb
+  function getBus(i) {
+    if (buses[i]) return buses[i];
+    const b = { in: ctx.createGain(), pan: ctx.createStereoPanner ? ctx.createStereoPanner() : null,
+      filt: ctx.createBiquadFilter(), meter: ctx.createAnalyser(), echo: ctx.createGain(), rev: ctx.createGain() };
+    b.filt.type = 'lowpass'; b.filt.Q.value = 0.7;
+    b.meter.fftSize = 512; b.buf = new Float32Array(b.meter.fftSize);
+    let n = b.in;
+    if (b.pan) { n.connect(b.pan); n = b.pan; }
+    n.connect(b.filt); b.filt.connect(b.meter); b.meter.connect(master);
+    b.filt.connect(b.echo); b.echo.connect(delayIn);
+    b.filt.connect(b.rev); b.rev.connect(reverbIn);
+    buses[i] = b;
+    applyBus(i, true);
+    return b;
+  }
+  function soloOn() { return mixState.some((m) => m && m.solo); }
+  function applyBus(i, instant) {
+    const b = buses[i]; if (!b) return;
+    const m = mixOf(i), now = ctx.currentTime, tc = instant ? 0.001 : 0.03;
+    const audible = !m.mute && (!soloOn() || m.solo);
+    b.in.gain.setTargetAtTime(audible ? m.vol : 0, now, tc);
+    if (b.pan) b.pan.pan.setTargetAtTime(m.pan, now, tc);
+    b.filt.frequency.setTargetAtTime(toneHz(m.tone), now, tc);
+    b.echo.gain.setTargetAtTime(m.echo, now, tc);
+    b.rev.gain.setTargetAtTime(m.reverb, now, tc);
+  }
+  function applyAllBuses() { buses.forEach((b, i) => applyBus(i)); }
+
+  function setMix(i, patch) {
+    i = Math.floor(i); if (!(i >= 0 && i < MAX_BUSES)) return;
+    const m = mixOf(i);
+    if ('vol' in patch) m.vol = clamp(patch.vol, 0, 1.5);
+    if ('pan' in patch) m.pan = clamp(patch.pan, -1, 1);
+    if ('echo' in patch) m.echo = clamp(patch.echo, 0, 1);
+    if ('reverb' in patch) m.reverb = clamp(patch.reverb, 0, 1);
+    if ('tone' in patch) m.tone = clamp(patch.tone, 0, 1);
+    if ('mute' in patch) m.mute = !!patch.mute;
+    if ('solo' in patch) m.solo = !!patch.solo;
+    if (!ctx) return;
+    if ('solo' in patch) applyAllBuses(); else applyBus(i);
+  }
+  function setMaster(patch) {
+    for (const k of ['low', 'mid', 'high']) if (k in patch) masterState[k] = clamp(patch[k], -12, 12);
+    if ('comp' in patch) masterState.comp = !!patch.comp;
+    applyMaster();
+  }
+  function getMix() {
+    return { tracks: Array.from({ length: Math.max(mixState.length, tracks.length) }, (_, i) => Object.assign({}, mixOf(i))),
+      master: Object.assign({}, masterState) };
+  }
+  function loadMix(saved) {
+    if (!saved || typeof saved !== 'object') return;
+    mixState = [];
+    (saved.tracks || []).slice(0, MAX_BUSES).forEach((t, i) => { if (t) { setMix(i, t); } });
+    mixState.forEach((m) => { if (m) m.solo = false; }); // l'écoute seule ne se garde pas d'une fois sur l'autre
+    if (saved.master) setMaster(saved.master);
+    if (ctx) applyAllBuses();
+  }
+  function resetMix() {
+    mixState = []; masterState = Object.assign({}, MASTER_DEFAULT);
+    if (ctx) { applyAllBuses(); applyMaster(); }
+  }
+  // niveau sonore d'une piste, de 0 à 1 (pour le vumètre)
+  function meter(i) {
+    const b = buses[i]; if (!b) return 0;
+    b.meter.getFloatTimeDomainData(b.buf);
+    let peak = 0;
+    for (let k = 0; k < b.buf.length; k++) { const v = Math.abs(b.buf[k]); if (v > peak) peak = v; }
+    return Math.min(1, peak);
   }
 
   function noise(t, len) {
@@ -385,7 +502,7 @@
     const atk = Math.max(0.002, track.param('attack', cyc, pos));
     const rel = Math.max(0.01, track.param('release', cyc, pos));
     const cutoff = Math.min(18000, Math.max(40, track.param('cutoff', cyc, pos)));
-    const q = Math.max(0.1, track.param('resonance', cyc, pos));
+    const q = Math.min(20, Math.max(0.1, track.param('resonance', cyc, pos)));
     const freq = mtof(midi);
 
     const filt = ctx.createBiquadFilter(); filt.type = 'lowpass';
@@ -422,7 +539,8 @@
   }
 
   function trigger(track, value, t, dur, cyc, pos) {
-    const gain = Math.max(0, track.param('gain', cyc, pos));
+    // protection des oreilles : même avec .gain(50), on ne dépasse pas 1,5
+    const gain = Math.min(1.5, Math.max(0, track.param('gain', cyc, pos)));
     if (gain <= 0) return;
     const pan = Math.max(-1, Math.min(1, track.param('pan', cyc, pos)));
     const dly = Math.max(0, Math.min(1, track.param('delay', cyc, pos)));
@@ -432,7 +550,9 @@
     if (ctx.createStereoPanner) {
       const p = ctx.createStereoPanner(); p.pan.value = pan; vg.connect(p); last = p;
     }
-    last.connect(master);
+    // chaque piste passe par sa tranche de la table de mixage (sauf la pré-écoute)
+    const bus = track.index >= 0 && track.index < MAX_BUSES ? getBus(track.index) : null;
+    last.connect(bus ? bus.in : master);
     if (dly > 0) { const s = ctx.createGain(); s.gain.value = dly; last.connect(s); s.connect(delayIn); }
     // libère les nœuds après lecture
     setTimeout(() => { try { vg.disconnect(); last.disconnect(); } catch (e) { /* déjà libéré */ } }, (t - ctx.currentTime + dur + 3) * 1000);
@@ -574,16 +694,50 @@
 
   function humanError(e, code) {
     const msg = e && e.message ? e.message : String(e);
+    const lines = code.split('\n');
+    if (/Il manque un « [\]>] »/.test(msg)) {
+      for (let i = 0; i < lines.length; i++) {
+        for (const lit of lines[i].match(/"[^"]*"/g) || []) {
+          const ob = (lit.match(/\[/g) || []).length - (lit.match(/\]/g) || []).length;
+          const oa = (lit.match(/</g) || []).length - (lit.match(/>/g) || []).length;
+          if (ob > 0 || oa > 0) {
+            const nl = lit.slice(0, -1) + ']'.repeat(Math.max(0, ob)) + '>'.repeat(Math.max(0, oa)) + '"';
+            return { msg: `Il manque ${ob > 0 ? 'un crochet « ] »' : 'un « > »'} à la ligne ${i + 1}. Chaque « ${ob > 0 ? '[' : '<'} » a besoin de son « ${ob > 0 ? ']' : '>'} ».`,
+              fix: lines.map((x, j) => (j === i ? x.replace(lit, nl) : x)).join('\n') };
+          }
+        }
+      }
+    }
     if (e instanceof SyntaxError) {
+      // guillemets « jolis » du clavier du téléphone : “bd” ou «bd» au lieu de "bd"
+      if (/[“”„«»″]/.test(code)) {
+        return { msg: 'Ton clavier a mis des guillemets spéciaux (“ ” ou « »). Le code a besoin des guillemets droits " ".',
+          fix: code.replace(/[“”„″]/g, '"').replace(/«\s?/g, '"').replace(/\s?»/g, '"') };
+      }
       // une ligne avec un nombre impair de guillemets ?
-      const lines = code.split('\n');
       const bad = lines.findIndex((l) => ((l.replace(/\/\/.*$/, '').match(/"/g) || []).length) % 2 === 1);
-      if (bad >= 0) return { msg: `Oups ! Il manque un guillemet " à la ligne ${bad + 1}. Un motif s'écrit toujours entre deux guillemets, comme s("bd sd").` };
+      if (bad >= 0) {
+        // s("bd sd) → s("bd sd")
+        const l = lines[bad], m = /^(.*\(\s*"[^"]*?)(\s*\)[^"]*)$/.exec(l);
+        const fixed = m ? m[1] + '"' + m[2] : (/\(\s*"[^"]*$/.test(l) ? l.replace(/\s*$/, '")') : null);
+        const fix = fixed !== null ? lines.map((x, i) => (i === bad ? fixed : x)).join('\n') : undefined;
+        return { msg: `Oups ! Il manque un guillemet " à la ligne ${bad + 1}. Un motif s'écrit toujours entre deux guillemets, comme s("bd sd").`, fix };
+      }
+      // deux commandes collées sur la même ligne : s("bd") s("sd")
+      if (lines.some((l) => /\)\s+(s|note|n|sound|bpm)\(/.test(l))) {
+        return { msg: 'Une seule commande par ligne : passe à la ligne avant le deuxième s(…) ou note(…).',
+          fix: code.replace(/\)[ \t]+(?=(s|note|n|sound|bpm)\()/g, ')\n') };
+      }
       // s(bd sd) : les guillemets ont été oubliés
       const nq = /\b(s|note|n|sound)\(\s*([A-Za-z~\[<][^)"']*)\)/.exec(code);
       if (nq) return { msg: `Il manque les guillemets autour des sons : écris ${nq[1]}("${nq[2].trim()}") au lieu de ${nq[1]}(${nq[2].trim()}).`, fix: code.replace(/\b(s|note|n|sound)\(\s*([A-Za-z~\[<][^)"']*)\)/g, (_, f, a) => `${f}("${a.trim()}")`) };
       const open = (code.match(/\(/g) || []).length, close = (code.match(/\)/g) || []).length;
-      if (open > close) return { msg: 'Oups ! Il manque une parenthèse fermante « ) ». Chaque « ( » a besoin de sa « ) ».' };
+      if (open > close) {
+        // on ferme la parenthèse au bout de la ligne qui en manque
+        const li = lines.findIndex((l) => (l.match(/\(/g) || []).length > (l.match(/\)/g) || []).length);
+        const fix = li >= 0 ? lines.map((x, i) => (i === li ? x.replace(/\s*$/, '') + ')'.repeat((x.match(/\(/g) || []).length - (x.match(/\)/g) || []).length) : x)).join('\n') : undefined;
+        return { msg: 'Oups ! Il manque une parenthèse fermante « ) ». Chaque « ( » a besoin de sa « ) ».', fix };
+      }
       if (close > open) return { msg: 'Oups ! Il y a une parenthèse « ) » en trop.' };
       return { msg: 'Le code est mal écrit quelque part. Vérifie les guillemets " et les parenthèses ( ). Le bouton ↺ remet le code du début.' };
     }
@@ -611,7 +765,13 @@
   function unknownSounds(list) {
     const bad = new Set();
     for (const t of list) {
-      if (t.kind !== 'drum') continue;
+      if (t.kind !== 'drum') {
+        for (let c = 0; c < 4; c++) for (const e of t.events(c)) {
+          const name = String(e.value).toLowerCase();
+          if (noteToMidi(name) === null && isNaN(Number(name))) bad.add(name);
+        }
+        continue;
+      }
       for (let c = 0; c < 4; c++) {
         for (const e of t.events(c)) {
           const name = String(e.value).split(':')[0].toLowerCase();
@@ -728,6 +888,8 @@
     // position courante (en cycles) pour l'affichage
     now: () => (playing && ctx ? Math.max(0, cycleAt(ctx.currentTime)) : 0),
     analyser: () => analyser,
+    // table de mixage
+    setMix, setMaster, getMix, loadMix, resetMix, meter,
     on: (f) => { listeners.add(f); return () => listeners.delete(f); },
   };
 })(typeof window !== 'undefined' ? window : globalThis);
