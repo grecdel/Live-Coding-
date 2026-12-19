@@ -272,7 +272,7 @@ a.card:hover, .card.hoverable:hover { transform: translateY(-4px); border-color:
 /* Mots magiques (lexique) */
 .term { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: help; text-decoration: underline dotted var(--accent); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .term { padding: 9px 0; }
-.term::after { content: ' ✨'; font-size: .75em; }
+.term::after { content: ''; display: inline-block; width: .8em; height: .8em; margin-left: .2em; vertical-align: .05em; background: #fbbf24; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 2l2.2 6.3L18.5 10l-6.3 2.2L10 18.5l-2.2-6.3L1.5 10l6.3-1.7z'/%3E%3Cpath d='M19 14l1 2.8 2.8 1-2.8 1L19 22l-1-2.2-2.8-1 2.8-1z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 2l2.2 6.3L18.5 10l-6.3 2.2L10 18.5l-2.2-6.3L1.5 10l6.3-1.7z'/%3E%3Cpath d='M19 14l1 2.8 2.8 1-2.8 1L19 22l-1-2.2-2.8-1 2.8-1z'/%3E%3C/svg%3E") center / contain no-repeat; }
 .term-pop { position: fixed; z-index: 120; max-width: min(320px, calc(100vw - 32px)); padding: 14px 16px; border-radius: 14px; background: var(--panel); color: var(--text); border: 2px solid var(--accent); box-shadow: var(--shadow); font-size: 1rem; line-height: 1.45; animation: pop .2s; }
 .term-pop strong { display: block; color: var(--accent); margin-bottom: 4px; }
 
