@@ -21,6 +21,8 @@ ni build. Langage inspiré de la mini-notation de TidalCycles / Strudel (voir `R
   « Au fil des leçons » (par défaut) ou « Tous tout de suite » (`settings.toolsMode = 'all'`, pratique pour fabriquer des sons).
 - Icônes maison (pas d'émoticônes du téléphone) : `js/icons.js` dessine ~95 icônes SVG et remplace tout seul chaque émoji
   affiché (table `EMOJI`). Pour une nouvelle émoticône dans un texte, ajouter son dessin ; jamais d'émoji dans le code musical.
+- Avatars maison : `js/avatars.js` (12 créatures musicales en SVG : Bip, Kassi, Boum…), `settings.avatar` = identifiant
+  (`bip`…) ; les anciens avatars émoticônes sont convertis tout seuls (`PulseAvatars.fix`).
 - Le propriétaire veut que tout reste compréhensible par un enfant de 10 ans : après une grosse nouveauté, faire tester par
   des agents IA qui jouent des enfants (débutant, impatient, musicien). Ce test est un repère de compréhension de base,
   pas une raison de tout infantiliser : un adulte doit aussi s'y retrouver. Garder les vrais mots (cycle, réverb…) mais

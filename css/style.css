@@ -548,7 +548,10 @@ body.on-stage .tabbar { display: none; }
 .seg button.on { background: var(--panel); color: var(--text); box-shadow: 0 2px 8px rgba(0, 0, 0, .15); }
 input[type=range] { width: 100%; accent-color: var(--accent); height: var(--tap); }
 .avatars { display: flex; flex-wrap: wrap; gap: 8px; }
-.avatars button { font-size: 1.6rem; width: 52px; height: 52px; border-radius: 50%; border: 2px solid var(--line); background: var(--panel); cursor: pointer; }
+.avatars button { width: 56px; height: 56px; padding: 0; border-radius: 50%; border: 2px solid var(--line); background: var(--panel); cursor: pointer; display: grid; place-items: center; }
+.avatars button .pav { width: 48px; height: 48px; }
+.pav { display: inline-block; width: 1.4em; height: 1.4em; vertical-align: -.3em; }
+.avatar .pav { width: 1.6em; height: 1.6em; }
 .avatars button.on { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
 .text-input { font: inherit; width: 100%; min-height: var(--tap); padding: 8px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
 

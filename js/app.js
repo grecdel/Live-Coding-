@@ -63,8 +63,9 @@
   }
 
   /* ---------- réglages ---------- */
-  const AVATARS = ['🦊', '🐼', '🐸', '🦄', '🐙', '🤖', '👾', '🐱', '🐶', '🦖', '🐝', '🌟'];
-  const settings = Object.assign({ theme: 'auto', size: 'normal', volume: 0.7, name: '', avatar: '🦊', toolsMode: 'progress' }, store.get('settings', {}));
+  const AV = window.PulseAvatars; // nos propres personnages (js/avatars.js)
+  const settings = Object.assign({ theme: 'auto', size: 'normal', volume: 0.7, name: '', avatar: 'bip', toolsMode: 'progress' }, store.get('settings', {}));
+  settings.avatar = AV.fix(settings.avatar); // ancien avatar émoticône → personnage Pulse
   function applySettings() {
     const root = document.documentElement;
     if (settings.theme === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', settings.theme);
@@ -146,7 +147,8 @@
     const s = openSheet(`
       <h2>⚙️ Réglages <button class="btn-icon" data-close aria-label="Fermer">✕</button></h2>
       <div class="row"><span class="label">Ton avatar</span>
-        <div class="avatars">${AVATARS.map((a) => `<button data-av="${a}" class="${settings.avatar === a ? 'on' : ''}" aria-label="Avatar ${a}">${a}</button>`).join('')}</div></div>
+        <div class="avatars">${AV.list.map((a) => `<button data-av="${a.id}" class="${settings.avatar === a.id ? 'on' : ''}" aria-label="${esc(a.name)}" title="${esc(a.name)}">${AV.svg(a.id)}</button>`).join('')}</div>
+        <p class="muted av-name" style="margin:6px 0 0;font-size:.92rem">${esc(AV.name(settings.avatar))}</p></div>
       <div class="row"><label for="set-name">Ton surnom</label>
         <input id="set-name" class="text-input" maxlength="20" placeholder="Ex : DJ Pixel" value="${esc(settings.name)}" autocomplete="off">
         <small class="muted">Il reste sur cet appareil, il n'est envoyé nulle part.</small></div>
@@ -168,6 +170,7 @@
     $('.avatars', s).addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       settings.avatar = b.dataset.av; saveSettings(); updateProfileBits();
+      $('.av-name', s).textContent = AV.name(b.dataset.av);
       $$('.avatars button', s).forEach((x) => x.classList.toggle('on', x === b));
     });
     $('#set-name', s).addEventListener('input', (e) => { settings.name = e.target.value.trim(); saveSettings(); updateProfileBits(); });
@@ -182,7 +185,7 @@
       });
     });
   }
-  function updateProfileBits() { $$('[data-avatar]').forEach((n) => { n.textContent = settings.avatar; }); }
+  function updateProfileBits() { $$('[data-avatar]').forEach((n) => { n.innerHTML = AV.svg(settings.avatar); }); }
 
   /* ---------- coloration syntaxique ---------- */
   const TOKEN_RE = /(\/\/.*$)|("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)(?=\s*\()/gm;
@@ -807,7 +810,7 @@
             <div class="eyebrow">Apprendre le live coding</div>
             <h1>Fais de la musique<br><span class="grad-text">avec du code !</span></h1>
             <p class="lead">Tu écris quelques mots, tu appuies sur ▶… et ton ordinateur se met à jouer de la batterie. Des leçons courtes, des défis, des badges à gagner.</p>
-            ${started ? `<div class="welcome-back"><span class="avatar" data-avatar>${settings.avatar}</span>
+            ${started ? `<div class="welcome-back"><span class="avatar" data-avatar>${AV.svg(settings.avatar)}</span>
               <div><strong>Re-bonjour${settings.name ? ' ' + esc(settings.name) : ''} !</strong><br><span class="muted">${dl.size} leçon${dl.size > 1 ? 's' : ''} · ${de.size} défi${de.size > 1 ? 's' : ''} · ${nb} badge${nb > 1 ? 's' : ''}</span></div></div>` : ''}
             <div class="hero-actions">
               <a class="btn btn-primary btn-big" href="#apprendre/${nl.id}">${started ? '▶ Continuer : ' + esc(nl.title) : '▶ C\'est parti !'}</a>
@@ -1046,7 +1049,7 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
     view.innerHTML = `<div class="container">
       <div class="page-head fade-in">
         <div class="eyebrow">Ta collection</div>
-        <h1 class="section-title"><span data-avatar>${settings.avatar}</span> ${settings.name ? 'Les badges de ' + esc(settings.name) : 'Mes badges'}</h1>
+        <h1 class="section-title"><span class="avatar" data-avatar>${AV.svg(settings.avatar)}</span> ${settings.name ? 'Les badges de ' + esc(settings.name) : 'Mes badges'}</h1>
         <p class="section-sub">Tu en as gagné <strong>${n}</strong> sur ${BADGES.length}. Les badges gris sont encore à gagner : lis comment les débloquer !</p>
         <div style="max-width:420px;margin-bottom:12px">${progressBar(n, BADGES.length)}</div>
         <button class="btn btn-sm" id="edit-profile">⚙️ Changer mon avatar ou mon surnom</button>
