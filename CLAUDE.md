@@ -13,6 +13,11 @@ ni build. Langage inspiré de la mini-notation de TidalCycles / Strudel (voir `R
   `window.PulseAndroid` (`saveWav`, `setDarkBars`) ; l'appli appelle `PulseApp.pause()` quand elle passe en arrière-plan.
 - Animation du code : `Pulse.takeHits()` donne les sons programmés (heure audio + position du mot dans le code) ;
   `app.js` allume les mots (`span.w[data-o]`) et anime le 🎬 Mode scène du studio (`openStage`).
+- Table de mixage : moteur `Pulse.setMix(i, {vol, mute, solo, pan, echo, reverb, tone})`, `setMaster({low, mid, high, comp})`,
+  `meter(i)`, `getMix/loadMix/resetMix` (gardé dans `pulse:mix`) ; une tranche audio par numéro de piste, réverb fabriquée
+  (pas de fichier son), limiteur de sécurité toujours actif. Boutons rapides : `KEY_CATS` / `KEY_LOOPS` dans `app.js`.
+- Le propriétaire veut que tout reste utilisable par un enfant de 10 ans : après une grosse nouveauté, faire tester par
+  des agents IA qui jouent des enfants (débutant, impatient, musicien).
 - Public visé : **enfants dès 10 ans** (et adultes). Textes simples, cibles tactiles ≥ 44 px, pas de pub, aucune donnée collectée.
 - Nom de l'appli : **Pulse Code**, identifiant Android `io.github.grecdel.pulsecode` (choix du propriétaire, définitif
   dès la 1re publication). Clé de test hors du dépôt (`~/.config/pulse-code/debug.p12`) ; jamais de `.p12` dans git.

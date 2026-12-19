@@ -333,16 +333,17 @@ a.card:hover, .card.hoverable:hover { transform: translateY(-4px); border-color:
 .ed-msg .fix { margin-top: 8px; }
 
 /* Clavier magique : symboles et sons à toucher */
-.ed-keys { display: flex; gap: 6px; padding: 8px 10px; overflow-x: auto; background: var(--panel); border-top: 1px solid var(--line); scrollbar-width: thin; }
+.ed-keys { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; max-height: 172px; overflow-y: auto; background: var(--panel); border-top: 1px solid var(--line); scrollbar-width: thin; }
 .ed-keys .sep { flex: none; width: 1px; background: var(--line); margin: 4px 2px; }
 .key { flex: none; font-family: var(--mono); font-size: 1.05rem; font-weight: 600; min-width: var(--tap); min-height: var(--tap); padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--hl-sym); cursor: pointer; }
 .key.snd { color: var(--hl-str); }
+.key small { display: block; font-family: var(--sans); font-size: .68rem; font-weight: 600; color: var(--muted); line-height: 1.1; margin-top: 1px; white-space: nowrap; }
 .key.fx { color: var(--hl-meth, var(--hl-fn)); font-size: .98rem; }
 .key.loop { font-family: inherit; color: var(--text); font-size: .98rem; }
 .key.act { font-family: inherit; color: var(--text); }
-.ed-tabs { display: flex; gap: 4px; padding: 6px 8px 0; overflow-x: auto; background: var(--panel); border-top: 1px solid var(--line); scrollbar-width: none; }
+.ed-tabs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 2px; padding: 6px 6px 0; background: var(--panel); border-top: 1px solid var(--line); scrollbar-width: none; }
 .ed-tabs::-webkit-scrollbar { display: none; }
-.ed-tab { flex: none; font: inherit; font-size: .9rem; font-weight: 700; min-height: var(--tap); padding: 4px 12px; border: 1px solid transparent; border-bottom: 0; border-radius: 12px 12px 0 0; background: transparent; color: var(--muted); cursor: pointer; }
+.ed-tab { flex: none; font: inherit; font-size: .86rem; font-weight: 700; min-height: var(--tap); padding: 4px 7px; border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--muted); cursor: pointer; }
 .ed-tab.on { background: var(--panel-2); color: var(--text); border-color: var(--line); }
 .ed-tabs + .ed-keys { border-top: 0; background: var(--panel-2); }
 .key:active { transform: scale(.92); background: var(--accent); color: var(--on-accent); }
@@ -465,6 +466,11 @@ a.card:hover, .card.hoverable:hover { transform: translateY(-4px); border-color:
   .stage-look { margin-left: auto; }
   .stage .stage-exit { margin-left: 0; }
   .stage .wide-only { display: none; }
+}
+@media (max-width: 400px) {
+  .stage-top { gap: 6px; padding-left: 8px; padding-right: 8px; }
+  .stage-info { display: none; }
+  .stage-exit, .stage-look, .stage-mix { padding: 8px 9px; }
 }
 .stage .ed-hint { color: var(--muted); }
 body.on-stage { overflow: hidden; }
@@ -692,3 +698,18 @@ input[type=range] { width: 100%; accent-color: var(--accent); height: var(--tap)
 .stage.look-neon .ed-zm { border-color: #1d5b6b; color: #8fd8e8; }
 .stage.look-neon .key.fx { color: #5dffb0; }
 .stage.look-neon .key.loop, .stage.look-neon .key.act { color: #e6f7ff; }
+.ed-quick { display: flex; gap: 4px; margin-left: auto; padding-bottom: 4px; }
+.ed-quick .key { min-width: var(--tap); padding: 0; }
+.ed-tabs { padding-bottom: 6px; }
+/* les longues lignes passent à la ligne : rien n'est caché à droite */
+.ed-body textarea, .ed-body pre { white-space: pre-wrap; word-break: break-all; overflow-wrap: anywhere; }
+.ed-body textarea { overflow-x: hidden; }
+.mx-vu i { background: #34d399; transition: background .2s; }
+.mx-vu.hot i { background: linear-gradient(90deg, #34d399 0 60%, #fbbf24 60% 85%, #f87171 85%); }
+.ed-tabs { flex-wrap: wrap; }
+.ed-tab { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 4px 2px; font-size: 1.15rem; line-height: 1.1; }
+.ed-tab small { font-size: .7rem; font-weight: 700; white-space: nowrap; }
+.ed-quick { flex: 1 0 100%; justify-content: flex-end; align-items: center; margin: 0; padding: 4px 0 0; }
+.ed-quick-l { margin-right: auto; padding-left: 6px; font-size: .8rem; font-weight: 700; color: var(--muted); }
+@media (max-width: 380px) { .ed-tabs { gap: 0; padding: 4px 2px 0; } .ed-tab { padding: 4px 0; } .ed-tab small { font-size: .62rem; letter-spacing: -.02em; } }
+.mixer h2 { position: sticky; top: -18px; z-index: 2; background: var(--bg); padding: 10px 0 6px; margin-top: -10px; }

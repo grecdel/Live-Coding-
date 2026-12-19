@@ -19,18 +19,19 @@
       id: 'intro', level: 'debutant', title: 'C\'est quoi le live coding ?', minutes: 4,
       summary: 'Écrire du code en direct pour créer de la musique devant un public.',
       blocks: [
-        { type: 'text', html: `<p>Le <strong>live coding</strong>, c'est jouer de la musique en <em>écrivant du code en temps réel</em>. Au lieu de tourner des boutons ou de poser les doigts sur un clavier, le musicien tape des instructions… et la musique change instantanément.</p>
-<p>Dans les soirées <strong>Algorave</strong>, l'écran du performeur est souvent projeté : le public voit le code évoluer pendant qu'il danse. C'est une philosophie d'ouverture : <em>« Show us your screens »</em>, le slogan du collectif TOPLAP.</p>` },
+        { type: 'text', html: `<p>Le <strong>live coding</strong>, c'est faire de la musique <em>en écrivant</em>. Tu écris quelques mots, l'ordinateur les joue tout de suite. Tu changes un mot : la musique change, sans s'arrêter.</p>
+<p>Dans certaines fêtes, on montre l'écran du musicien sur un grand mur : tout le monde voit le code bouger pendant qu'on danse. 🕺</p>` },
         { type: 'text', html: `<h3>Comment ça marche ici ?</h3>
-<p>Ce site embarque un petit moteur musical. Chaque éditeur ci-dessous est jouable :</p>
+<p>Chaque cadre de code comme celui ci-dessous se joue :</p>
 <ul>
 <li>Appuie sur <span class="kbd">▶ Jouer</span> pour entendre le code.</li>
 <li>Change le code pendant que ça joue, puis appuie sur <span class="kbd">⟳ Mettre à jour</span> : la musique change sans s'arrêter.</li>
 <li><span class="kbd">■ Stop</span> arrête tout. <span class="kbd">↺</span> remet le code du début si tu t'es perdu.</li>
-<li>Sous le code, les touches magiques ajoutent les symboles et les sons pour toi : plus besoin de les chercher sur le clavier.</li>
+<li>Sous le code, les boutons magiques écrivent pour toi : des sons, des notes, des effets et même des 🔁 boucles toutes prêtes.</li>
+<li>🔍 grossit le code si c'est trop petit.</li>
 <li class="only-keyboard">Sur ordinateur : <span class="kbd">Ctrl</span> + <span class="kbd">Entrée</span> joue, <span class="kbd">Ctrl</span> + <span class="kbd">.</span> arrête.</li>
 </ul>` },
-        { type: 'code', code: `// Appuie sur ▶ — voici ton premier beat !
+        { type: 'code', code: `// Appuie sur ▶ : voici ton premier rythme !
 s("bd hh sd hh")` },
         { type: 'tip', html: 'Pas de panique si tu ne comprends pas encore tout : chaque élément sera expliqué dans les leçons suivantes. Pense à mettre un casque ou des enceintes 🎧.' },
       ],
@@ -39,11 +40,11 @@ s("bd hh sd hh")` },
       id: 'premier-son', level: 'debutant', title: 'Ton premier son', minutes: 5,
       summary: 'Fais ton premier « boum » avec s() et découvre la boîte à rythmes.',
       blocks: [
-        { type: 'text', html: `<p>La fonction <code>s()</code> (pour <em>sound</em>) joue des sons de batterie. Entre les guillemets, tu écris le nom d'un son :</p>` },
+        { type: 'text', html: `<p>La commande <code>s()</code> (pour <em>sound</em>, « son » en anglais) joue des sons de batterie. Entre les guillemets, tu écris le nom d'un son :</p>` },
         { type: 'code', code: `s("bd")` },
         { type: 'text', html: `<p>Le son <code>bd</code> (<em>bass drum</em>, la grosse caisse) est joué <strong>une fois par cycle</strong>. Un <strong>cycle</strong>, c'est l'unité de temps de base : une mesure qui se répète en boucle.</p><h3>La boîte à rythmes</h3><p>Clique pour écouter chaque son :</p>` },
-        { type: 'sounds', items: [['bd', 'Grosse caisse'], ['sd', 'Caisse claire'], ['hh', 'Charleston fermé'], ['oh', 'Charleston ouvert'], ['cp', 'Clap'], ['rim', 'Rimshot'], ['lt', 'Tom grave'], ['mt', 'Tom médium'], ['ht', 'Tom aigu'], ['cb', 'Cloche'], ['cr', 'Cymbale']] },
-        { type: 'code', code: `// Remplace "cp" par un autre son, puis Ctrl+Entrée
+        { type: 'sounds', items: [['bd', 'Grosse caisse'], ['sd', 'Caisse claire'], ['hh', 'Charleston fermé'], ['oh', 'Charleston ouvert'], ['cp', 'Clap'], ['rim', 'Clic (bord de caisse)'], ['lt', 'Tom grave'], ['mt', 'Tom médium'], ['ht', 'Tom aigu'], ['cb', 'Cloche'], ['cr', 'Cymbale']] },
+        { type: 'code', code: `// Touche le mot cp, puis un son en dessous
 s("cp")` },
       ],
     },

@@ -8,6 +8,8 @@ Un site pour apprendre le **live coding musical**, c'est-à-dire faire de la mus
 - **Studio** : un espace de jam libre avec des morceaux d'exemple, un aide-mémoire, un curseur de vitesse et l'**enregistrement en fichier .wav**.
 - **Code vivant** : chaque mot du code s'allume au moment où son son joue, et le **🎬 Mode scène** du studio met le code en grand avec des images qui bougent avec la musique : style « Néon » (écran de science-fiction noir, code en couleurs vives, boule d’énergie et rouleaux de notes aux couleurs des pistes, inspiré des vidéos de Switch Angel) ou « Arc-en-ciel ».
 - **Badges** : 15 récompenses à débloquer (premier son, premier défi, chasseur de bugs…).
+- **Table de mixage** (🎚️, dans le Studio et le Mode scène) : pour chaque piste volume avec vumètre, muet, solo, gauche/droite, écho, réverb et filtre ; sortie générale avec égaliseur graves/médiums/aigus et compresseur. Le mixage s'entend aussi dans les .wav enregistrés. Un limiteur toujours allumé protège les oreilles.
+- **Écrire sans clavier** : sous le code, des boutons rapides rangés en onglets (symboles, sons, notes, effets, lignes, 🔁 15 boucles toutes prêtes, et « bouger » : curseur, annuler/refaire, copier ou effacer une ligne), plus une loupe 🔍 pour grossir le code.
 - **Pensé pour les enfants dès 10 ans** : barre d'onglets en bas sur téléphone, touches magiques pour taper les symboles, messages d'erreur en français simple avec un bouton « Corriger pour moi », mots difficiles expliqués d'un toucher.
 - **Réglages** (⚙️) : thème clair, sombre ou automatique, grand texte, volume, avatar et surnom.
 

@@ -212,7 +212,7 @@
   const KEY_LOOPS = [
     ['🥁 Batterie de base', '// 🥁 Batterie de base\ns("bd hh sd hh")'],
     ['🎸 Rock', '// 🎸 Rock\ns("bd ~ bd sd, hh*8")'],
-    ['🧢 Hip-hop', '// 🧢 Hip-hop\nbpm(90)\ns("bd ~ ~ bd sd ~ bd ~, hh*8").gain(0.9)'],
+    ['🧢 Hip-hop', '// 🧢 Hip-hop\ns("bd ~ ~ bd sd ~ bd ~, hh*8").gain(0.9)'],
     ['⚡ Techno', '// ⚡ Techno\ns("bd*4, ~ hh ~ hh, ~ cp")'],
     ['🏠 House', '// 🏠 House\ns("bd*4, ~ oh ~ oh, ~ cp ~ cp")'],
     ['💃 Disco', '// 💃 Disco\ns("bd*4, hh*8, ~ sd ~ sd, ~ ~ ~ oh")'],
@@ -222,12 +222,23 @@
     ['🦖 Grosse basse', '// 🦖 Grosse basse\nnote("c1*8").wave("square").cutoff("<300 600 900 1500>")'],
     ['🌀 Arpège', '// 🌀 Arpège\nnote("c4 e4 g4 c5 g4 e4").fast(2).wave("tri").delay(0.4)'],
     ['🎹 Accords', '// 🎹 Accords\nnote("<[c3,e3,g3] [a2,c3,e3] [f2,a2,c3] [g2,b2,d3]>").wave("supersaw").gain(0.5)'],
-    ['🎶 Mélodie', '// 🎶 Mélodie\nnote("0 2 4 7 4 2 <5 9> ~").scale("c:major").transpose(12).wave("tri")'],
+    ['🎶 Mélodie', '// 🎶 Mélodie\nnote("c4 d4 e4 g4 e4 d4 <c4 a4> ~").wave("tri")'],
     ['🌊 Nappe douce', '// 🌊 Nappe douce\nnote("<c4 a3 f3 g3>").slow(2).wave("sine").attack(0.5).release(2)'],
-    ['🚀 Trance', '// 🚀 Trance\nbpm(138)\ns("bd*4, ~ oh ~ oh")\nnote("<a2 f2 c3 g2>*8").wave("supersaw").cutoff(1200).gain(0.5)'],
+    ['🚀 Trance', '// 🚀 Trance\ns("bd*4, ~ oh ~ oh")\nnote("<a2 f2 c3 g2>*8").wave("supersaw").cutoff(1200).gain(0.5)'],
   ];
+  // petit nom en français sous chaque bouton de code
+  const KEY_FR = {
+    bd: 'grosse caisse', sd: 'caisse claire', hh: 'charleston', oh: 'charley ouvert', cp: 'clap', rim: 'clic', lt: 'tom grave',
+    mt: 'tom moyen', ht: 'tom aigu', cb: 'cloche', cr: 'cymbale', '~': 'silence',
+    c2: 'do grave', g2: 'sol grave', c3: 'do', d3: 'ré', e3: 'mi', f3: 'fa', g3: 'sol', a3: 'la', b3: 'si', c4: 'do aigu', d4: 'ré aigu', e4: 'mi aigu', eb3: 'mi bémol',
+    '.fast(2)': 'plus vite', '.slow(2)': 'plus lent', '.gain(0.5)': 'moins fort', '.delay(0.5)': 'écho', '.pan("-1 1")': 'gauche-droite',
+    '.wave("saw")': 'son qui gratte', '.wave("sine")': 'son tout doux', '.cutoff(800)': 'plus sourd', '.speed(1.5)': 'plus aigu',
+    '.transpose(12)': 'une octave plus haut', '.attack(0.3)': 'arrive doucement', '.release(1)': 'traîne longtemps',
+    's("bd sd")': 'ligne de batterie', 'note("c3 e3 g3")': 'ligne de notes', 'bpm(120)': 'vitesse', '// ': 'petite note pour toi',
+    '"': 'guillemet', '*': 'répéter', '[': 'grouper', ']': 'fin du groupe', '<': 'alterner', '>': 'fin', ',': 'en même temps', '.': 'effet', '(': 'ouvrir', ')': 'fermer',
+  };
   const KEY_CATS = [
-    { id: 'sym', icon: '🔣', name: 'Symboles', keys: KEY_SYMBOLS.map((k) => ({ t: k })) },
+    { id: 'sym', icon: '🔣', name: 'Signes', keys: KEY_SYMBOLS.map((k) => ({ t: k })) },
     { id: 'snd', icon: '🥁', name: 'Sons', keys: [...KEY_DRUMS, 'mt', 'ht', 'cr', '~'].map((k) => ({ t: k, word: 1, cls: 'snd' })) },
     { id: 'note', icon: '🎹', name: 'Notes', keys: [...KEY_NOTES, 'd4', 'e4', 'c2', 'g2', 'eb3', '~'].map((k) => ({ t: k, word: 1, cls: 'snd' })) },
     { id: 'fx', icon: '✨', name: 'Effets', keys: ['.fast(2)', '.slow(2)', '.gain(0.5)', '.delay(0.5)', '.pan("-1 1")', '.wave("saw")', '.wave("sine")', '.cutoff(800)', '.speed(1.5)', '.transpose(12)', '.attack(0.3)', '.release(1)']
@@ -260,7 +271,13 @@
         </div>
         <div class="ed-body"><pre aria-hidden="true"></pre><textarea rows="1" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Code de la musique"></textarea></div>
         <div class="ed-tabs" role="tablist" aria-label="Boutons rapides">
-          ${KEY_CATS.map((c) => `<button class="ed-tab" role="tab" data-cat="${c.id}" tabindex="-1"><span aria-hidden="true">${c.icon}</span> ${c.name}</button>`).join('')}
+          ${KEY_CATS.map((c) => `<button class="ed-tab" role="tab" data-cat="${c.id}" tabindex="-1"><span aria-hidden="true">${c.icon}</span><small>${c.name}</small></button>`).join('')}
+          <span class="ed-quick"><span class="ed-quick-l">Curseur :</span>
+            <button class="key act" data-act="left" tabindex="-1" aria-label="Curseur à gauche">◀</button>
+            <button class="key act" data-act="right" tabindex="-1" aria-label="Curseur à droite">▶</button>
+            <button class="key act" data-act="back" tabindex="-1" aria-label="Effacer">⌫</button>
+            <button class="key act" data-act="undo" tabindex="-1" aria-label="Annuler">↶</button>
+          </span>
         </div>
         <div class="ed-keys" aria-label="Touches magiques"></div>
         <canvas class="ed-viz"></canvas>
@@ -319,13 +336,16 @@
     function showCat(id) {
       cat = id;
       const c = KEY_CATS.find((x) => x.id === id);
-      keys.innerHTML = c.keys.map((k, i) => `<button class="key ${k.cls || ''}" data-i="${i}"${k.t && !k.line ? ` data-k="${esc(k.t)}"` : ''} tabindex="-1"${k.aria ? ` aria-label="${esc(k.aria)}"` : ''}>${esc(k.label || k.t)}</button>`).join('');
+      keys.innerHTML = c.keys.map((k, i) => `<button class="key ${k.cls || ''}" data-i="${i}"${k.t && !k.line ? ` data-k="${esc(k.t)}"` : ''} tabindex="-1"${k.aria ? ` aria-label="${esc(k.aria)}"` : ''}>${esc(k.label || k.t)}${!k.label && KEY_FR[k.t] ? `<small>${KEY_FR[k.t]}</small>` : ''}</button>`).join('');
       $$('.ed-tab', tabs).forEach((b) => { const on = b.dataset.cat === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
-      keys.scrollLeft = 0;
+      keys.scrollTop = 0;
     }
     showCat(cat);
-    tabs.addEventListener('pointerdown', (e) => { if (e.target.closest('.ed-tab')) e.preventDefault(); });
-    tabs.addEventListener('click', (e) => { const b = e.target.closest('.ed-tab'); if (b) showCat(b.dataset.cat); });
+    tabs.addEventListener('pointerdown', (e) => { if (e.target.closest('.ed-tab, .key')) e.preventDefault(); });
+    tabs.addEventListener('click', (e) => {
+      const q = e.target.closest('[data-act]'); if (q) { moveAction(q.dataset.act, document.activeElement === ta); return; }
+      const b = e.target.closest('.ed-tab'); if (b) showCat(b.dataset.cat);
+    });
     keys.addEventListener('pointerdown', (e) => { if (e.target.closest('.key')) e.preventDefault(); });
     const lineBounds = (v, pos) => { const a = v.lastIndexOf('\n', pos - 1) + 1; let b = v.indexOf('\n', pos); if (b < 0) b = v.length; return [a, b]; };
     keys.addEventListener('click', (e) => {
@@ -336,6 +356,7 @@
       let s = focused ? ta.selectionStart : v.length, en = focused ? ta.selectionEnd : v.length;
       if (k.act) { moveAction(k.act, focused); return; }
       remember();
+      if (k.cls === 'loop' && v.includes(k.t.split('\n')[0])) { toast('🙂 ' + k.label + ' est déjà dans ton code'); return; }
       if (k.line) {
         // une ligne entière (ou une boucle) : sous la ligne du curseur, ou tout en bas
         let at = focused ? lineBounds(v, en)[1] : v.replace(/\s+$/, '').length;
@@ -364,9 +385,17 @@
           // pas de curseur : on vise la fin du dernier motif "…"
           const q = v.lastIndexOf('"'); if (q > 0) { s = en = q; }
         }
+        if (k.word && focused && s === en) {
+          // le curseur est sur un mot d'un motif : on remplace ce mot (cp → rim)
+          let a = s, b = s;
+          while (a > 0 && /[\w#]/.test(v[a - 1])) a--;
+          while (b < v.length && /[\w#]/.test(v[b])) b++;
+          const inStr = ((v.slice(lineBounds(v, s)[0], a).match(/"/g) || []).length) % 2 === 1;
+          if (b > a && s < b && inStr && !/^\d+$/.test(v.slice(a, b))) { s = a; en = b; }
+        }
         if (k.word) {
           const before = v.slice(0, s), after = v.slice(en);
-          if (before && !/[\s"[<,~]$/.test(before)) txt = ' ' + txt;
+          if (before && !/[\s"[<,]$/.test(before)) txt = ' ' + txt;
           if (after && !/^[\s"\]>,*]/.test(after)) txt = txt + ' ';
         }
         ta.setRangeText(txt, s, en, 'end');
@@ -374,6 +403,8 @@
       sync();
       if (focused || !isTouch) ta.focus();
       // une boucle ajoutée pendant que ça joue : on l'entend tout de suite
+      const live = ed.root.classList.contains('is-active') && window.Pulse.isPlaying();
+      if (live && k.cls !== 'loop' && (k.word || k.meth || k.line)) { clearTimeout(ed.liveTimer); ed.liveTimer = setTimeout(() => (opts.onRun ? opts.onRun(ed) : ed.play()), 250); }
       if (k.cls === 'loop') {
         if (ed.root.classList.contains('is-active') && window.Pulse.isPlaying()) { opts.onRun ? opts.onRun(ed) : ed.play(); toast('🔁 Boucle ajoutée : ' + k.label); }
         else toast('🔁 ' + k.label + ' ajoutée : appuie sur ▶ Jouer');
@@ -433,7 +464,12 @@
     });
     $('.ed-play', root).addEventListener('click', () => (opts.onRun ? opts.onRun(ed) : ed.play()));
     $('.ed-stop', root).addEventListener('click', () => window.Pulse.stop());
-    $('.ed-reset', root).addEventListener('click', () => { ed.setCode(original); ed.msg('', ''); });
+    // ↺ remplace tout le code : on demande d'abord (et ↶ Annuler peut encore le rattraper)
+    $('.ed-reset', root).addEventListener('click', () => {
+      if (ta.value === original) return;
+      confirmSheet('↺ Revenir au début ?', 'Ton code sera remplacé par le code du début. (Si tu changes d\'avis après, le bouton ↶ sous le code le rattrape.)', 'Oui, revenir au début',
+        () => { ed.setCode(original); ed.msg('', ''); });
+    });
 
     requestAnimationFrame(sync);
     return ed;
@@ -442,7 +478,12 @@
   function playEditor(ed) {
     let r;
     try { r = window.Pulse.evaluate(ed.getCode()); } catch (e) { r = { ok: false, error: e.message }; }
-    if (!r.ok) { ed.hadError = true; ed.msg('🤖 ' + r.error, 'err', r.fix); return r; }
+    if (!r.ok) {
+      ed.hadError = true; ed.msg('🤖 ' + r.error, 'err', r.fix);
+      // le message doit se voir, même s'il est sous l'écran
+      setTimeout(() => { const m = $('.ed-msg', ed.root); if (m && m.scrollIntoView) m.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 300);
+      return r;
+    }
     if (ed.hadError) { ed.hadError = false; bump('fixes'); }
     ed.gen = r.gen; ed.playedCode = ed.getCode();
     ed.msg('', '');
@@ -1037,14 +1078,14 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
     a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    toast('💾 Son enregistré : ' + name);
+    toast('💾 Ta musique est enregistrée dans le dossier Téléchargements : ' + name);
   }
   function finishRecording() {
     const blob = window.Pulse.stopRecording();
     const b = $('#rec-btn'); if (b) { b.classList.remove('recording'); b.textContent = '⏺ Enregistrer'; }
     if (!blob) return;
     const d = new Date(), p = (n) => String(n).padStart(2, '0');
-    saveWav(blob, `pulse-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.wav`);
+    saveWav(blob, `ma-musique-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}h${p(d.getMinutes())}-${p(d.getSeconds())}.wav`);
     bump('recordings');
   }
 
@@ -1077,18 +1118,19 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
         </aside>
       </div></div>`;
 
-    const ed = createEditor(saved || PRESETS[0].code, { keyTab: 'loop', onChange: (c) => { store.set('studio', c); syncTempo(); } });
+    const ed = createEditor(saved || '// 🥁 Ma batterie\nbpm(110)\ns("bd hh sd hh")\n', { keyTab: 'loop', onChange: (c) => { store.set('studio', c); syncTempo(); } });
     $('#studio-editor').appendChild(ed.root);
     const ta = $('textarea', ed.root);
     const tempo = $('#tempo'), tout = $('#tempo-out');
 
-    function codeBpm() { const m = /\bbpm\(\s*(\d+(?:\.\d+)?)\s*\)/.exec(ed.getCode()); return m ? +m[1] : 120; }
+    // c'est le dernier bpm(…) du code qui compte
+    function codeBpm() { const m = [...ed.getCode().matchAll(/\bbpm\(\s*(\d+(?:\.\d+)?)\s*\)/g)].pop(); return m ? +m[1] : 120; }
     function syncTempo() { const b = Math.round(codeBpm()); tempo.value = b; tout.textContent = b + ' bpm'; }
     let tempoTimer;
     tempo.addEventListener('input', () => {
       const b = +tempo.value; tout.textContent = b + ' bpm';
       const c = ed.getCode();
-      ed.setCode(/\bbpm\(\s*[\d.]+\s*\)/.test(c) ? c.replace(/\bbpm\(\s*[\d.]+\s*\)/, `bpm(${b})`) : `bpm(${b})\n${c}`);
+      ed.setCode(/\bbpm\(\s*[\d.]+\s*\)/.test(c) ? c.replace(/\bbpm\(\s*[\d.]+\s*\)/g, `bpm(${b})`) : `bpm(${b})\n${c}`);
       clearTimeout(tempoTimer);
       if (activeEditor === ed) tempoTimer = setTimeout(() => ed.play(), 120);
     });
@@ -1140,7 +1182,17 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
   const dbFmt = (v) => (v > 0 ? '+' : '') + Math.round(v) + (Math.abs(v) < 0.5 ? ' (normal)' : '');
   function trackLabel(t) {
     const src = t.pat ? t.pat.src : '';
-    return (t.kind === 'drum' ? '🥁 ' : '🎹 ') + (src.length > 22 ? src.slice(0, 21) + '…' : src);
+    // la petite note // au-dessus de la ligne donne un joli nom (ex : « 🥁 Batterie de base »)
+    const code = activeEditor ? activeEditor.getCode() : '';
+    if (code && t.srcAt >= 0) {
+      const lines = code.slice(0, t.srcAt).split('\n');
+      for (let i = lines.length - 2; i >= 0 && i >= lines.length - 4; i--) {
+        const m = /^\s*\/\/\s*(.+?)\s*$/.exec(lines[i]);
+        if (m) return m[1].slice(0, 28);
+        if (/\b(s|note|n|sound)\(/.test(lines[i])) break;
+      }
+    }
+    return (t.kind === 'drum' ? '🥁 Batterie : ' : '🎹 Notes : ') + (src.length > 16 ? src.slice(0, 15) + '…' : src);
   }
   function mixChanged() {
     const m = window.Pulse.getMix();
@@ -1150,14 +1202,15 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
   function openMixer() {
     const sh = openSheet(`<div class="mixer">
       <h2>🎚️ Table de mixage <button class="btn-icon" data-close aria-label="Fermer">✕</button></h2>
-      <p class="muted mx-help">Chaque piste de ton code a sa ligne. Bouge les curseurs pendant que la musique joue pour entendre la différence.</p>
+      <p class="muted mx-help">Chaque ligne de ton code qui fait du son a sa bande de couleur. Fais glisser les boutons ronds pendant que la musique joue pour entendre la différence.</p>
+      <p class="muted mx-help">🔇 <b>Muet</b> : coupe ce son. 🎧 <b>Solo</b> : n'écoute que ce son. La barre qui bouge montre la force du son : elle devient rouge seulement si c'est trop fort.</p>
       <div class="mx-tracks"></div>
       <section class="mx-master">
-        <h3>🔈 Sortie générale</h3>
+        <h3>🔈 Tout le morceau</h3>
         <label class="mx-row"><span>🔊 Volume général <output data-o="volume"></output></span>
           <input type="range" data-g="volume" min="0" max="1" step="0.05" aria-label="Volume général"></label>
         ${EQ_KNOBS.map(([k, ic, n]) => `<label class="mx-row"><span>${ic} ${n} <output data-o="${k}"></output></span>
-          <input type="range" data-g="${k}" min="-12" max="12" step="1" aria-label="${n}"></label>`).join('')}
+          <input type="range" data-g="${k}" min="-12" max="9" step="1" aria-label="${n}"></label>`).join('')}
         <button class="btn mx-comp" aria-pressed="true"></button>
         <p class="muted mx-help">🧲 Le compresseur rend le son plus régulier : les sons trop forts sont un peu adoucis.</p>
         <button class="btn mx-reset">↺ Tout remettre comme au début</button>
@@ -1177,7 +1230,7 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
             <button class="mx-solo" aria-pressed="${!!m.solo}" title="N'écouter que cette piste">🎧<span> Solo</span></button></div>
           <div class="mx-vu" aria-hidden="true"><i></i></div>
           <label class="mx-row"><span>🔊 Volume <output data-o="vol">${Math.round((m.vol ?? 1) * 100)} %</output></span>
-            <input type="range" data-k="vol" min="0" max="1.5" step="0.02" value="${m.vol ?? 1}" aria-label="Volume piste ${i + 1}"></label>
+            <input type="range" data-k="vol" min="0" max="1" step="0.02" value="${m.vol ?? 1}" aria-label="Volume piste ${i + 1}"></label>
           <details class="mx-more"><summary>🎛️ Plus de réglages</summary>
             ${MIX_KNOBS.map((kn) => `<label class="mx-row"><span>${kn.icon} ${kn.name} <output data-o="${kn.k}">${kn.fmt(m[kn.k] ?? kn.def)}</output></span>
               <input type="range" data-k="${kn.k}" min="${kn.min}" max="${kn.max}" step="${kn.step}" value="${m[kn.k] ?? kn.def}" aria-label="${kn.name} piste ${i + 1}"></label>`).join('')}
@@ -1209,7 +1262,10 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
       const b = e.target.closest('.mx-mute, .mx-solo'); if (!b) return;
       const i = +b.closest('.mx-strip').dataset.i, k = b.classList.contains('mx-mute') ? 'mute' : 'solo';
       const on = b.getAttribute('aria-pressed') !== 'true';
-      window.Pulse.setMix(i, { [k]: on }); b.setAttribute('aria-pressed', on);
+      // muet et solo sur la même piste ne vont pas ensemble : l'un enlève l'autre
+      const other = k === 'mute' ? 'solo' : 'mute';
+      window.Pulse.setMix(i, on ? { [k]: true, [other]: false } : { [k]: false }); b.setAttribute('aria-pressed', on);
+      if (on) $(k === 'mute' ? '.mx-solo' : '.mx-mute', b.closest('.mx-strip')).setAttribute('aria-pressed', 'false');
       changed();
     });
     sh.addEventListener('input', (e) => {
@@ -1539,7 +1595,11 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`);
     const onFs = () => { /* sortie du plein écran par Échap : on reste sur la scène */ };
     // bouton « retour » du téléphone : il ferme la scène (et pas le Studio)
     history.pushState({ stage: 1 }, '');
-    const onPop = () => close(true);
+    const onPop = () => {
+      const sh = document.querySelector('.sheet-back');
+      if (sh) { (sh.close || (() => sh.remove()))(); history.pushState({ stage: 1 }, ''); return; }
+      close(true);
+    };
     window.addEventListener('popstate', onPop);
     function close(fromBack) {
       window.removeEventListener('popstate', onPop);

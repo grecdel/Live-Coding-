@@ -297,9 +297,10 @@
     master.connect(low); low.connect(mid); mid.connect(high); high.connect(comp);
     // limiteur de sécurité, toujours allumé : aucun son ne peut devenir trop fort
     const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -4; limiter.knee.value = 0; limiter.ratio.value = 20;
-    limiter.attack.value = 0.002; limiter.release.value = 0.15;
-    comp.connect(limiter); limiter.connect(analyser); analyser.connect(ctx.destination);
+    limiter.threshold.value = -6; limiter.knee.value = 0; limiter.ratio.value = 20;
+    limiter.attack.value = 0.001; limiter.release.value = 0.15;
+    const safe = ctx.createGain(); safe.gain.value = 0.85;
+    comp.connect(limiter); limiter.connect(safe); safe.connect(analyser); analyser.connect(ctx.destination);
 
     delayIn = ctx.createGain();
     delayNode = ctx.createDelay(2);
@@ -381,7 +382,7 @@
     if ('solo' in patch) applyAllBuses(); else applyBus(i);
   }
   function setMaster(patch) {
-    for (const k of ['low', 'mid', 'high']) if (k in patch) masterState[k] = clamp(patch[k], -12, 12);
+    for (const k of ['low', 'mid', 'high']) if (k in patch) masterState[k] = clamp(patch[k], -12, 9);
     if ('comp' in patch) masterState.comp = !!patch.comp;
     applyMaster();
   }
@@ -739,7 +740,12 @@
         return { msg: 'Oups ! Il manque une parenthèse fermante « ) ». Chaque « ( » a besoin de sa « ) ».', fix };
       }
       if (close > open) return { msg: 'Oups ! Il y a une parenthèse « ) » en trop.' };
-      return { msg: 'Le code est mal écrit quelque part. Vérifie les guillemets " et les parenthèses ( ). Le bouton ↺ remet le code du début.' };
+      // la lettre O à la place du chiffre 0 : .gain(O.8)
+      if (/\(\s*[Oo](?=[.,\d)])/.test(code)) {
+        return { msg: 'Tu as tapé la lettre O au lieu du chiffre 0. Les nombres s\'écrivent avec des chiffres : 0.8', fix: code.replace(/\(\s*[Oo](?=[.,\d)])/g, '(0') };
+      }
+      const bl = lines.findIndex((l) => { try { new Function(l.replace(/\/\/.*$/, '')); return false; } catch (err) { return true; } });
+      return { msg: `Le code est mal écrit${bl >= 0 ? ' à la ligne ' + (bl + 1) : ' quelque part'}. Vérifie les guillemets " et les parenthèses ( ). Si tu es perdu, le bouton ↶ sous le code revient en arrière.` };
     }
     let m = /^(\w+) is not defined/.exec(msg);
     if (m) {
