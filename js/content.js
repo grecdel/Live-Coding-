@@ -26,9 +26,8 @@
 <ul>
 <li>Appuie sur <span class="kbd">▶ Jouer</span> pour entendre le code.</li>
 <li>Change le code pendant que ça joue, puis appuie sur <span class="kbd">⟳ Mettre à jour</span> : la musique change sans s'arrêter.</li>
-<li><span class="kbd">■ Stop</span> arrête tout. <span class="kbd">↺</span> remet le code du début si tu t'es perdu.</li>
-<li>Sous le code, les boutons magiques écrivent pour toi : des sons, des notes, des effets et même des 🔁 boucles toutes prêtes.</li>
-<li>🔍 grossit le code si c'est trop petit.</li>
+<li><span class="kbd">■ Stop</span> arrête tout.</li>
+<li>Ici, il n'y a que ces deux boutons. Dès la leçon suivante, des boutons magiques apparaîtront sous le code pour écrire à ta place : des sons, puis des notes, des effets… Une nouvelle leçon = parfois un nouvel outil, annoncé par un encadré « Nouveau ! ».</li>
 <li class="only-keyboard">Sur ordinateur : <span class="kbd">Ctrl</span> + <span class="kbd">Entrée</span> joue, <span class="kbd">Ctrl</span> + <span class="kbd">.</span> arrête.</li>
 </ul>` },
         { type: 'code', code: `// Appuie sur ▶ : voici ton premier rythme !

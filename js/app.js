@@ -208,7 +208,7 @@
 
   /* ---------- éditeur jouable ---------- */
   let activeEditor = null;
-  const KEY_SYMBOLS = ['"', '~', '*', '[', ']', '<', '>', ',', '.', '(', ')'];
+  const KEY_SYMBOLS = ['"', '~', '*2', '*4', '*8', '[', ']', '<', '>', ',', '.', '(', ')'];
   const KEY_DRUMS = ['bd', 'sd', 'hh', 'oh', 'cp', 'rim', 'lt', 'cb'];
   const KEY_NOTES = ['c3', 'd3', 'e3', 'f3', 'g3', 'a3', 'b3', 'c4'];
   // Boutons rapides, rangés par catégories : on écrit sans le clavier du téléphone
@@ -231,22 +231,22 @@
   ];
   // petit nom en français sous chaque bouton de code
   const KEY_FR = {
-    bd: 'grosse caisse', sd: 'caisse claire', hh: 'charleston', oh: 'charley ouvert', cp: 'clap', rim: 'clic', lt: 'tom grave',
+    bd: 'grosse caisse', sd: 'caisse claire', hh: 'charleston', oh: 'charleston ouvert', cp: 'clap', rim: 'clic', lt: 'tom grave',
     mt: 'tom moyen', ht: 'tom aigu', cb: 'cloche', cr: 'cymbale', '~': 'silence',
-    c2: 'do grave', g2: 'sol grave', c3: 'do', d3: 'ré', e3: 'mi', f3: 'fa', g3: 'sol', a3: 'la', b3: 'si', c4: 'do aigu', d4: 'ré aigu', e4: 'mi aigu', eb3: 'mi bémol',
+    c2: 'do très grave', g2: 'sol très grave', c3: 'do', d3: 'ré', e3: 'mi', f3: 'fa', g3: 'sol', a3: 'la', b3: 'si', c4: 'do du milieu', d4: 'ré aigu', e4: 'mi aigu', f4: 'fa aigu', g4: 'sol aigu', 'f#3': 'fa dièse', eb3: 'mi bémol', bb3: 'si bémol',
     '.fast(2)': 'plus vite', '.slow(2)': 'plus lent', '.gain(0.5)': 'moins fort', '.delay(0.5)': 'écho', '.pan("-1 1")': 'gauche-droite',
     '.wave("saw")': 'son qui gratte', '.wave("sine")': 'son tout doux', '.cutoff(800)': 'plus sourd', '.speed(1.5)': 'plus aigu',
     '.transpose(12)': 'une octave plus haut', '.attack(0.3)': 'arrive doucement', '.release(1)': 'traîne longtemps',
-    's("bd sd")': 'ligne de batterie', 'note("c3 e3 g3")': 'ligne de notes', 'bpm(120)': 'vitesse', '// ': 'petite note pour toi',
-    '"': 'guillemet', '*': 'répéter', '[': 'grouper', ']': 'fin du groupe', '<': 'alterner', '>': 'fin', ',': 'en même temps', '.': 'effet', '(': 'ouvrir', ')': 'fermer',
+    's("")': 'ligne de batterie', 'note("")': 'ligne de notes', 'bpm(120)': 'vitesse', '// ': 'petite note pour toi',
+    '"': 'guillemet', '*2': 'répéter 2 fois', '*4': 'répéter 4 fois', '*8': 'répéter 8 fois', '[': 'grouper', ']': 'fin du groupe', '<': 'alterner', '>': "fin d'alterner", ',': 'en même temps', '.': 'ajoute un effet', '(': 'ouvrir', ')': 'fermer',
   };
   const KEY_CATS = [
-    { id: 'sym', icon: '🔣', name: 'Signes', keys: KEY_SYMBOLS.map((k) => ({ t: k })) },
+    { id: 'sym', icon: '🔣', name: 'Signes', keys: KEY_SYMBOLS.map((k) => (k === '~' ? { t: k, word: 1 } : { t: k })) },
     { id: 'snd', icon: '🥁', name: 'Sons', keys: [...KEY_DRUMS, 'mt', 'ht', 'cr', '~'].map((k) => ({ t: k, word: 1, cls: 'snd' })) },
-    { id: 'note', icon: '🎹', name: 'Notes', keys: [...KEY_NOTES, 'd4', 'e4', 'c2', 'g2', 'eb3', '~'].map((k) => ({ t: k, word: 1, cls: 'snd' })) },
+    { id: 'note', icon: '🎵', name: 'Notes', keys: ['c2', 'g2', ...KEY_NOTES, 'd4', 'e4', 'f4', 'g4', 'f#3', 'eb3', 'bb3', '~'].map((k) => ({ t: k, word: 1, cls: 'snd' })) },
     { id: 'fx', icon: '✨', name: 'Effets', keys: ['.fast(2)', '.slow(2)', '.gain(0.5)', '.delay(0.5)', '.pan("-1 1")', '.wave("saw")', '.wave("sine")', '.cutoff(800)', '.speed(1.5)', '.transpose(12)', '.attack(0.3)', '.release(1)']
       .map((k) => ({ t: k, meth: 1, cls: 'fx' })) },
-    { id: 'line', icon: '🧱', name: 'Lignes', keys: ['s("bd sd")', 'note("c3 e3 g3")', 'bpm(120)', '// ']
+    { id: 'line', icon: '🧱', name: 'Lignes', keys: ['s("")', 'note("")', 'bpm(120)', '// ']
       .map((k) => ({ t: k, line: 1, cls: 'fx' })) },
     { id: 'loop', icon: '🔁', name: 'Boucles', keys: KEY_LOOPS.map(([l, c]) => ({ t: c, label: l, line: 1, cls: 'loop' })) },
     { id: 'move', icon: '✋', name: 'Bouger', keys: [
@@ -265,10 +265,10 @@
     'premier-son': ['snd', 'cursor', 'reset'],
     sequences: ['sym', 'record'],
     subdivisions: ['zoom'],
-    melodies: ['note'],
-    pistes: ['line', 'loop', 'move'],
+    melodies: ['note', 'line'],
+    pistes: ['loop', 'move', 'tempo'],
     alternance: ['stage'],
-    tempo: ['fx', 'tempo'],
+    tempo: ['fx'],
     effets: ['mixer'],
   };
   const TOOL_INFO = {
@@ -299,13 +299,10 @@
       <div class="editor">
         <div class="ed-bar">
           <button class="ed-play" title="Jouer / mettre à jour">▶ Jouer</button>
-          <button class="ed-stop" title="Arrêter">■ Stop</button>
+          <button class="ed-stop" title="Arrêter" aria-label="Stop">■ <span class="lbl">Stop</span></button>
           ${tools.has('reset') ? '<button class="ed-reset" title="Revenir au code du début" aria-label="Revenir au code du début">↺</button>' : ''}
           <span class="ed-hint only-keyboard"><span class="kbd">Ctrl</span>+<span class="kbd">Entrée</span> jouer · <span class="kbd">Ctrl</span>+<span class="kbd">.</span> stop</span>
-          ${tools.has('zoom') ? `<span class="ed-zoom" role="group" aria-label="Loupe : taille du code">
-            <button class="ed-zm" data-z="-1" title="Code plus petit" aria-label="Code plus petit">🔍−</button>
-            <button class="ed-zm" data-z="1" title="Code plus grand" aria-label="Code plus grand">🔍+</button>
-          </span>` : ''}
+          ${tools.has('zoom') ? `<span class="ed-zoom"><button class="ed-zm" title="Loupe : change la taille du code" aria-label="Loupe : change la taille du code">🔍<small>Taille</small></button></span>` : ''}
         </div>
         <div class="ed-body"><pre aria-hidden="true"></pre><textarea rows="1" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Code de la musique"></textarea></div>
         ${cats.length || tools.has('cursor') ? `<div class="ed-tabs" role="tablist" aria-label="Boutons rapides">
@@ -334,6 +331,7 @@
         if (text) {
           // une erreur à corriger passe avant la fête : la carte badge s'efface
           if (kind === 'err' && closeBadge) closeBadge();
+          if (kind === 'err') ed.errCode = ta.value;
           msgEl.appendChild(document.createTextNode(text));
           if (fix) {
             const b = el('<div class="fix"><button class="btn btn-sm btn-primary">✨ Corriger pour moi</button></div>');
@@ -351,6 +349,8 @@
     };
 
     function sync() {
+      // le code a changé : l'ancien message d'erreur ne veut plus rien dire, on l'enlève
+      if (ed.errCode != null && ta.value !== ed.errCode && msgEl.classList.contains('err')) { ed.errCode = null; ed.msg(''); }
       pre.innerHTML = highlight(ta.value);
       ta.style.height = 'auto';
       ta.style.height = ta.scrollHeight + 'px';
@@ -402,6 +402,8 @@
         const before = v.slice(0, at);
         const txt = (before && !/\n$/.test(before) ? '\n' : '') + (k.cls === 'loop' && before.trim() ? '\n' : '') + k.t;
         ta.setRangeText(txt, at, at, 'end');
+        // ligne vide s("") ou note("") : le curseur se met entre les guillemets, prêt pour les sons
+        if (/""\)$/.test(k.t)) { const c = at + txt.length - 2; ta.setSelectionRange(c, c); if (isTouch) ta.focus(); }
       } else if (k.meth) {
         // un effet s'accroche au bout de la ligne : s("bd sd") → s("bd sd").fast(2)
         let lineEnd;
@@ -420,9 +422,9 @@
         ta.setRangeText(k.t, at, at, 'end');
       } else {
         let txt = k.t;
-        if (!focused && /\)\s*$/.test(v)) {
-          // pas de curseur : on vise la fin du dernier motif "…"
-          const q = v.lastIndexOf('"'); if (q > 0) { s = en = q; }
+        if (!focused) {
+          // pas de curseur : on vise la fin du dernier motif "…" (jamais dans un commentaire // …)
+          const q = lastCodeQuote(v); if (q > 0) { s = en = q; }
         }
         if (k.word && focused && s === en) {
           // le curseur est sur un mot d'un motif : on remplace ce mot (cp → rim)
@@ -449,6 +451,20 @@
         else toast('🔁 ' + k.label + ' ajoutée : appuie sur ▶ Jouer');
       }
     });
+    function lastCodeQuote(v) {
+      const lines = v.split('\n'); let off = v.length + 1;
+      for (let i = lines.length - 1; i >= 0; i--) {
+        off -= lines[i].length + 1;
+        let inQ = false, last = -1;
+        for (let j = 0; j < lines[i].length; j++) {
+          const ch = lines[i][j];
+          if (ch === '"') { inQ = !inQ; if (!inQ) last = j; }
+          else if (!inQ && ch === '/' && lines[i][j + 1] === '/') break;
+        }
+        if (last >= 0) return off + last;
+      }
+      return -1;
+    }
     function moveAction(act, focused) {
       const v = ta.value;
       let s = focused ? ta.selectionStart : v.length, en = focused ? ta.selectionEnd : v.length;
@@ -480,10 +496,11 @@
     // Loupe : grossir ou rapetisser le code (gardé dans les réglages)
     if ($('.ed-zoom', root)) $('.ed-zoom', root).addEventListener('click', (e) => {
       const b = e.target.closest('.ed-zm'); if (!b) return;
+      // un seul bouton : chaque appui grossit, et après la plus grande taille on repart du plus petit
       let i = ZOOMS.indexOf(settings.codeZoom); if (i < 0) i = 2;
-      i = Math.max(0, Math.min(ZOOMS.length - 1, i + +b.dataset.z));
+      i = (i + 1) % ZOOMS.length;
       settings.codeZoom = ZOOMS[i]; saveSettings();
-      toast('🔍 Taille du code : ' + Math.round(ZOOMS[i] * 100) + ' %');
+      toast('🔍 Taille du code : ' + Math.round(ZOOMS[i] * 100) + ' %' + (i === ZOOMS.length - 1 ? ' (la plus grande)' : i === 0 ? ' (la plus petite)' : ''));
       window.dispatchEvent(new Event('pulse-zoom'));
     });
     const onZoom = () => { if (!root.isConnected) { window.removeEventListener('pulse-zoom', onZoom); return; } sync(); };
@@ -881,13 +898,18 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
       </article></div>`;
 
     const wrap = $('.lesson-blocks');
+    const before = reachIdx();
     if (idx > store.get('reach', -1)) store.set('reach', idx);
     const tools = settings.toolsMode === 'all' ? new Set(ALL_TOOLS) : unlockedUpTo(Math.max(idx, reachIdx()));
-    const fresh = TOOL_UNLOCK[lesson.id] || [];
+    // leçons sautées : on annonce aussi les outils des leçons qu'on n'a pas ouvertes
+    const skipped = settings.toolsMode !== 'all' && idx > before + 1;
+    const fresh = skipped ? [...unlockedUpTo(idx)].filter((t) => !unlockedUpTo(Math.max(before, 0)).has(t)) : (TOOL_UNLOCK[lesson.id] || []);
     if (fresh.length) {
       wrap.appendChild(el(`<div class="new-tools"><div class="eyebrow">Nouveau !</div>
+        ${skipped ? '<p>Tu as sauté des leçons : voici les outils que tu gagnes. Chacun est expliqué dans sa leçon.</p>' : ''}
         <ul>${fresh.map((t) => `<li><strong>${TOOL_INFO[t][0]}</strong> : ${TOOL_INFO[t][1]}</li>`).join('')}</ul></div>`));
     }
+    const playsAtStart = stats.plays;
     lesson.blocks.forEach((b) => {
       if (b.type === 'text') wrap.appendChild(el(`<div class="prose">${b.html}</div>`));
       else if (b.type === 'tip') wrap.appendChild(el(bip(b.html)));
@@ -905,7 +927,8 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
     addGlossary(wrap);
 
     $('#mark-done').addEventListener('click', () => { markDone('lessons', lesson.id); toast('Leçon finie, bravo ! 🎉'); renderLearn(lesson.id); });
-    $('#next-lesson').addEventListener('click', () => markDone('lessons', lesson.id));
+    // « Suivante » ne valide la leçon que si on a joué au moins un exemple (pas de badge en tapant juste « Suivante »)
+    $('#next-lesson').addEventListener('click', () => { if (stats.plays > playsAtStart || lesson.blocks.every((b) => b.type !== 'code')) markDone('lessons', lesson.id); });
     bindSidebar();
   }
 
@@ -1183,6 +1206,7 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
           <div class="presets" id="presets">
             ${PRESETS.map((p, i) => `<button class="chip" data-i="${i}">${p.name}</button>`).join('')}
             <button class="chip" data-i="-1">✨ Page blanche</button>
+            ${locked.length ? `<button class="chip locked-btn" id="locked-btn">🔒 ${locked.length} outil${locked.length > 1 ? 's' : ''} à découvrir</button>` : ''}
           </div>
           <div id="studio-editor"></div>
           <div class="studio-tools">
@@ -1190,7 +1214,6 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
             <button class="btn rec-btn" id="rec-btn"${hide('record')} title="Enregistrer la musique dans un fichier .wav">⏺ Enregistrer</button>
             <button class="btn mix-btn" id="mix-btn"${hide('mixer')} title="Régler le volume, l'écho, la réverb… de chaque piste">🎚️ Table de mixage</button>
             <button class="btn btn-stage" id="stage-btn"${hide('stage')} title="Le code en grand, avec des images qui bougent avec la musique">🎬 Mode scène</button>
-            ${locked.length ? `<button class="btn btn-ghost locked-btn" id="locked-btn">🔒 ${locked.length} outil${locked.length > 1 ? 's' : ''} à découvrir</button>` : ''}
           </div>
         </div>
         <aside class="cheat">
@@ -1224,12 +1247,12 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
     syncTempo();
 
     $('#presets').addEventListener('click', (e) => {
-      const c = e.target.closest('.chip'); if (!c) return;
+      const c = e.target.closest('.chip[data-i]'); if (!c) return;
       const i = +c.dataset.i;
       // nouveau morceau : les pistes repartent à zéro sur la table de mixage (la sortie générale reste)
       const keepMaster = window.Pulse.getMix().master;
       window.Pulse.resetMix(); window.Pulse.setMaster(keepMaster); saveMix(); updateMixButtons();
-      ed.setCode(i < 0 ? '// Ta page blanche. Lance-toi !\nbpm(120)\ns("bd")\n' : PRESETS[i].code);
+      ed.setCode(i < 0 ? '// Ma batterie\nbpm(120)\ns("bd")\n' : PRESETS[i].code);
       if (i >= 0) {
         ed.play();
         if (!stats.presets.includes(i)) { stats.presets.push(i); store.set('stats', stats); checkBadges(); }
@@ -1247,14 +1270,14 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
       if (window.Pulse.isRecording()) { finishRecording(); return; }
       if (!window.Pulse.isPlaying()) { const r = ed.play(); if (!r.ok) return; }
       window.Pulse.startRecording();
-      const b = $('#rec-btn'); b.classList.add('recording'); b.textContent = '⏹ Arrêter l\'enregistrement';
+      const b = $('#rec-btn'); if (b) { b.classList.add('recording'); b.textContent = '⏹ Arrêter l\'enregistrement'; }
       toast('⏺ Ça enregistre… appuie à nouveau pour finir.');
     });
     $('#stage-btn').addEventListener('click', () => { openStage(ed); bump('stage'); });
     $('#mix-btn').addEventListener('click', openMixer);
     if ($('#locked-btn')) $('#locked-btn').addEventListener('click', () => {
       const sh = openSheet(`<h2>🔒 Outils à découvrir <button class="btn-icon" data-close aria-label="Fermer">✕</button></h2>
-        <p class="muted">Chaque leçon te fait découvrir un nouvel outil. Ils apparaissent ici au fur et à mesure.</p>
+        <p class="muted">Les leçons te font découvrir de nouveaux outils. Ils apparaissent ici au fur et à mesure.</p>
         <ul class="locked-list">${locked.map((t) => { const l = lessonOfTool(t); return `<li><strong>${TOOL_INFO[t][0]}</strong> : ${TOOL_INFO[t][1]}
           ${l ? `<br><a href="#apprendre/${l.id}" data-close>Leçon ${LESSONS.indexOf(l) + 1} · ${esc(l.title)} →</a>` : ''}</li>`; }).join('')}</ul>
         <p class="muted" style="font-size:.92rem">Tu connais déjà le live coding ?</p>
