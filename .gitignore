@@ -2,3 +2,7 @@ android/.cache/
 android/build/
 android/play/build/
 android/play/.gradle/
+# clés de signature : jamais dans le dépôt
+*.p12
+*.jks
+*.keystore

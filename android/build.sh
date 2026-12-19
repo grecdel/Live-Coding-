@@ -35,12 +35,15 @@ echo "• Assemblage"
 python3 "$HERE/tools/apkbuild.py" "$BUILD/classes.dex" "$BUILD/www" "$HERE/res/icon.png" "$BUILD/unsigned.apk"
 
 echo "• Signature"
-KEYSTORE="${PULSE_KEYSTORE:-$HERE/pulse-debug.p12}"
+# Clé de test : rangée sur l'ordinateur, JAMAIS dans le dépôt. Créée automatiquement la première fois.
+# (Garder ce fichier permet d'installer les nouvelles versions par-dessus les anciennes.)
+KEYSTORE="${PULSE_KEYSTORE:-${XDG_CONFIG_HOME:-$HOME/.config}/pulse-code/debug.p12}"
+mkdir -p "$(dirname "$KEYSTORE")"
 STOREPASS="${PULSE_STOREPASS:-pulse-debug}"
 ALIAS="${PULSE_KEYALIAS:-pulse}"
 if [ ! -f "$KEYSTORE" ]; then
   keytool -genkeypair -keystore "$KEYSTORE" -storetype PKCS12 -storepass "$STOREPASS" -alias "$ALIAS" \
-    -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Pulse, O=Pulse Live Coding" 2>&1 | grep -v "^Picked up" || true
+    -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Pulse Code debug" 2>&1 | grep -v "^Picked up" || true
 fi
 javac -nowarn -cp "$APKSIG" -d "$BUILD/tools" "$HERE/tools/Sign.java" 2>&1 | grep -v "^Picked up" || true
 java --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-exports java.base/sun.security.pkcs=ALL-UNNAMED --add-exports java.base/sun.security.util=ALL-UNNAMED -cp "$APKSIG:$BUILD/tools" Sign "$KEYSTORE" "$STOREPASS" "$ALIAS" "$BUILD/unsigned.apk" "$DIST/pulse.apk" 2>&1 | grep -v "^Picked up"

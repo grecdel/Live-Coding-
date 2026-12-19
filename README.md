@@ -1,4 +1,4 @@
-# Pulse — apprendre le live coding
+# Pulse Code — apprendre le live coding
 
 Un site pour apprendre le **live coding musical**, c'est-à-dire faire de la musique en écrivant du code en direct.
 
@@ -72,4 +72,6 @@ Le SDK Android n'est pas nécessaire. Le script télécharge les outils depuis M
 
 **Google Play** : le Play Store demande un fichier `.aab`. Il est fabriqué automatiquement par GitHub Actions (`.github/workflows/android.yml`, projet Gradle dans `android/play/`) à chaque modification : onglet *Actions* → « Appli Android » → *Artifacts*. Il est signé seulement si les secrets `PULSE_UPLOAD_KEYSTORE_B64`, `PULSE_UPLOAD_STOREPASS`, `PULSE_UPLOAD_KEYALIAS` (et `PULSE_UPLOAD_KEYPASS`) existent. Voir **`docs/monetisation-publication.md`** pour toutes les étapes de publication et les pistes pour gagner de l'argent.
 
-**Signature** : l'APK est signé avec la clé de développement `android/pulse-debug.p12` (mot de passe `pulse-debug`). Comme elle est conservée dans le dépôt, chaque nouvelle version peut s'installer par-dessus l'ancienne. Cette clé est publique : pour publier sur le Play Store, il faut créer ta propre clé et la passer au script via `PULSE_KEYSTORE`, `PULSE_STOREPASS` et `PULSE_KEYALIAS`.
+**Signature** : aucune clé n'est rangée dans le dépôt. Sur un ordinateur, `build.sh` crée la première fois une clé de test dans `~/.config/pulse-code/debug.p12` et la réutilise ensuite (les nouvelles versions s'installent alors par-dessus les anciennes). Une autre clé peut être donnée via `PULSE_KEYSTORE`, `PULSE_STOREPASS` et `PULSE_KEYALIAS`. Sur GitHub, l'APK est signé avec la clé d'envoi si les secrets existent, sinon avec une clé jetable.
+
+**Nom** : l'appli s'appelle **Pulse Code** ; son identifiant Android (définitif une fois sur Google Play) est `io.github.grecdel.pulsecode`.

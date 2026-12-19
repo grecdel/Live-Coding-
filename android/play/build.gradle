@@ -18,11 +18,11 @@ tasks.register('copyIcon', Copy) {
 }
 
 android {
-    namespace 'com.pulse.livecoding'
+    namespace 'io.github.grecdel.pulsecode'
     compileSdk 36
 
     defaultConfig {
-        applicationId 'com.pulse.livecoding'
+        applicationId 'io.github.grecdel.pulsecode'
         minSdk 24
         targetSdk 36
         // À garder identiques à VERSION_CODE / VERSION_NAME de android/tools/apkbuild.py

@@ -3,7 +3,7 @@
 Ce fichier est lu automatiquement par Claude Code au démarrage.
 
 ## Le projet
-**Pulse** : site (et appli Android) pour apprendre le **live coding musical** : 15 leçons, 12 exercices corrigés,
+**Pulse Code** (souvent abrégé « Pulse ») : site (et appli Android) pour apprendre le **live coding musical** : 15 leçons, 12 exercices corrigés,
 catalogue de matériel, studio de jam. Tous les sons sont synthétisés en direct (Web Audio) ; ni sample, ni dépendance,
 ni build. Langage inspiré de la mini-notation de TidalCycles / Strudel (voir `README.md`).
 - `index.html` · `css/style.css` · `js/engine.js` (parseur, horloge, synthèse) · `js/content.js` (leçons, exercices,
@@ -12,6 +12,8 @@ ni build. Langage inspiré de la mini-notation de TidalCycles / Strudel (voir `R
 - Réglages, badges, glossaire : `localStorage` préfixe `pulse:` (`settings`, `stats`, `badges`…). Pont Android :
   `window.PulseAndroid` (`saveWav`, `setDarkBars`) ; l'appli appelle `PulseApp.pause()` quand elle passe en arrière-plan.
 - Public visé : **enfants dès 10 ans** (et adultes). Textes simples, cibles tactiles ≥ 44 px, pas de pub, aucune donnée collectée.
+- Nom de l'appli : **Pulse Code**, identifiant Android `io.github.grecdel.pulsecode` (choix du propriétaire, définitif
+  dès la 1re publication). Clé de test hors du dépôt (`~/.config/pulse-code/debug.p12`) ; jamais de `.p12` dans git.
 - Google Play : `.aab` fabriqué par GitHub Actions (`android/play/`) ; guide dans `docs/monetisation-publication.md`.
   Garder `versionCode`/`versionName` identiques dans `android/tools/apkbuild.py` et `android/play/build.gradle`.
 - Le propriétaire se sert aussi de Pulse pour fabriquer les sons de ses autres projets (Rembobine, et bientôt les cris

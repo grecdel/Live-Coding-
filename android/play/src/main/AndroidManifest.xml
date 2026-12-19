@@ -3,7 +3,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <application
-        android:label="Pulse"
+        android:label="Pulse Code"
         android:icon="@drawable/icon"
         android:roundIcon="@drawable/icon"
         android:theme="@android:style/Theme.Material.NoActionBar"

@@ -1,4 +1,4 @@
-# Pulse : gagner de l'argent et publier sur Google Play
+# Pulse Code : gagner de l'argent et publier sur Google Play
 
 Guide écrit le 18 décembre 2026. Les règles de Google changent souvent : relire les pages officielles
 (Play Console → « Règles ») juste avant de publier. Les points marqués **⚠️ à vérifier** n'ont pas pu être
@@ -74,10 +74,9 @@ beaucoup ce chiffre.
   peuvent être affichés publiquement** sur la fiche de l'appli si on vend quelque chose : un compte
   « organisation » (avec un SIRET) permet d'afficher l'entreprise plutôt que l'adresse perso.
 
-### Étape 2 — Choisir le nom technique de l'appli (définitif !)
-- Aujourd'hui l'appli s'appelle `com.pulse.livecoding` en interne. **Ce nom ne pourra plus jamais changer
-  après la première publication.** Il vaut mieux un nom qui vous appartient, par exemple
-  `io.github.grecdel.pulse`. À décider **avant** le premier envoi (je peux faire le changement).
+### Étape 2 — Le nom de l'appli ✅ choisi
+- Nom affiché : **Pulse Code**. Nom technique (identifiant) : `io.github.grecdel.pulsecode`.
+  L'identifiant ne pourra plus jamais changer après la première publication ; le nom affiché, si.
 
 ### Étape 3 — La clé d'envoi (une fois)
 - Google signe lui-même l'appli finale (« Play App Signing »). Nous, on signe seulement l'envoi avec une
@@ -92,7 +91,7 @@ beaucoup ce chiffre.
   perd, Google peut la remplacer, mais c'est long.
 
 ### Étape 4 — Remplir la fiche de l'appli
-- **Nom** : Pulse — Live coding musical · **Description courte** (80 caractères) et longue.
+- **Nom** : Pulse Code — Live coding musical · **Description courte** (80 caractères) et longue.
 - **Icône 512×512**, **image de présentation 1024×500**, **au moins 2 captures d'écran** de téléphone
   (je peux les fabriquer).
 - **Catégorie** : Éducation.
@@ -163,7 +162,7 @@ morceau vers une autre appli, notification « défi du jour »).
 | Appli compatible Android 16 (obligatoire depuis août 2026) | ✅ prête |
 | Fichier `.aab` fabriqué automatiquement par GitHub | ✅ prêt (non signé tant que la clé d'envoi n'est pas dans les secrets) |
 | Page de confidentialité | ✅ dans l'appli (page À propos) — ❌ reste à la mettre en ligne |
-| Nom technique définitif de l'appli | ❌ à décider |
+| Nom de l'appli (Pulse Code, `io.github.grecdel.pulsecode`) | ✅ choisi |
 | Clé d'envoi + secrets GitHub | ❌ à créer par vous (je peux guider) |
 | Compte Google Play (25 $) | ❌ à créer par vous |
 | Pass Pulse (paiement Google Play Billing) | ❌ à programmer si vous choisissez ce modèle |

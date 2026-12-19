@@ -13,12 +13,12 @@ import struct
 import sys
 import zipfile
 
-PACKAGE = 'com.pulse.livecoding'
+PACKAGE = 'io.github.grecdel.pulsecode'
 VERSION_CODE = 2
 VERSION_NAME = '1.1.0'
 MIN_SDK = 24
 TARGET_SDK = 36
-APP_LABEL = 'Pulse'
+APP_LABEL = 'Pulse Code'
 
 ANDROID_NS = 'http://schemas.android.com/apk/res/android'
 

@@ -1,4 +1,4 @@
-package com.pulse.livecoding;
+package io.github.grecdel.pulsecode;
 
 import android.app.Activity;
 import android.content.ContentResolver;
@@ -210,7 +210,7 @@ public class MainActivity extends Activity {
                     dir.mkdirs();
                     FileOutputStream out = new FileOutputStream(new File(dir, safe));
                     try { out.write(data); } finally { out.close(); }
-                    return "Son enregistré dans Android/data/com.pulse.livecoding/files/Music : " + safe;
+                    return "Son enregistré dans Android/data/io.github.grecdel.pulsecode/files/Music : " + safe;
                 }
             } catch (Exception e) {
                 return "";

@@ -1,5 +1,5 @@
 # Fabrique automatiquement l'appli Android à chaque modification :
-#  - pulse.apk : à installer soi-même sur un téléphone (signée avec la clé de test) ;
+#  - pulse.apk : à installer soi-même sur un téléphone ;
 #  - pulse.aab : le format demandé par Google Play (signé seulement si les secrets existent).
 # Les fichiers sont à télécharger dans l'onglet « Actions » de GitHub, rubrique « Artifacts ».
 name: Appli Android
@@ -23,9 +23,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: APK (sans Gradle)
-        run: ./android/build.sh
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
@@ -41,6 +38,15 @@ jobs:
           else
             echo "::notice::Pas de secret PULSE_UPLOAD_KEYSTORE_B64 : le .aab ne sera pas signé (Google Play le refusera)."
           fi
+
+      - name: APK (sans Gradle)
+        env:
+          PULSE_STOREPASS: ${{ secrets.PULSE_UPLOAD_STOREPASS }}
+          PULSE_KEYALIAS: ${{ secrets.PULSE_UPLOAD_KEYALIAS }}
+        run: |
+          # avec la clé d'envoi si elle existe (même signature à chaque version), sinon une clé de test jetable
+          if [ -n "${PULSE_UPLOAD_KEYSTORE:-}" ]; then export PULSE_KEYSTORE="$PULSE_UPLOAD_KEYSTORE"; else unset PULSE_STOREPASS PULSE_KEYALIAS; fi
+          ./android/build.sh
 
       - name: AAB pour Google Play
         working-directory: android/play
