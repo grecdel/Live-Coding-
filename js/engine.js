@@ -10,11 +10,20 @@
   /* ---------------------------------------------------------------------
      1. MINI-NOTATION : tokenizer + parser
      --------------------------------------------------------------------- */
+  // Limites partagées : le programme et la partition sont des données, pas du JavaScript.
+  const LIMITS = Object.freeze({ code: 16384, pattern: 2048, tokens: 512, depth: 16,
+    postfix: 8, repeat: 64, weight: 64, items: 1024, work: 2048, events: 256,
+    tracks: 16, commands: 64, methods: 24, minSpeed: 0.125, maxSpeed: 16, density: 192 });
+  const decimal = /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?$/;
+  function own(o, key) { return Object.prototype.hasOwnProperty.call(o, key); }
+
   function tokenize(src) {
+    if (src.length > LIMITS.pattern) throw new Error('Ce motif est trop long (2 048 caractères au maximum).');
     const toks = [];
     let i = 0;
     while (i < src.length) {
       const c = src[i];
+      if (toks.length >= LIMITS.tokens) throw new Error('Ce motif contient trop de symboles.');
       if (/\s/.test(c)) { i++; continue; }
       if ('[]<>*!@,~'.includes(c)) { toks.push({ t: c, pos: i }); i++; continue; }
       if (/[A-Za-z0-9#.\-_:]/.test(c)) {
@@ -31,20 +40,36 @@
 
   function parseMini(src) {
     const toks = tokenize(String(src));
-    let p = 0;
+    let p = 0, expandedItems = 0;
     const peek = () => toks[p];
     const next = () => toks[p++];
 
-    function parseNumber() {
+    function parseNumber(max) {
       const tk = next();
-      if (!tk || tk.t !== 'word' || isNaN(parseFloat(tk.v))) {
-        throw new Error('Un nombre est attendu après * ou ! ou @ dans "' + src + '"');
+      const n = tk && tk.t === 'word' && decimal.test(tk.v) ? Number(tk.v) : NaN;
+      if (!Number.isFinite(n) || n <= 0 || n > max) {
+        throw new Error('Après *, ! ou @, utilise un nombre positif de 0 à ' + max + ' (0 exclu).');
       }
-      return parseFloat(tk.v);
+      return n;
     }
 
-    // Retourne une liste d'items { node, weight }
-    function parseItems(end) {
+    // Le coût tient compte des répétitions ET des silences. Une alternance
+    // n'évalue qu'une de ses branches par cycle.
+    function bounded(node, work, events) {
+      if (work > LIMITS.work || events > LIMITS.events) {
+        throw new Error('Ce motif est trop dense : simplifie ses répétitions ou ses groupes.');
+      }
+      return Object.assign(node, { work, events });
+    }
+    function combined(type, children) {
+      const work = children.reduce((n, child) => n + child.work, 1);
+      const events = children.reduce((n, child) => n + child.events, 0);
+      return type === 'stack' ? bounded({ type, layers: children }, work, events) :
+        bounded({ type, items: children }, 1 + Math.max(...children.map(c => c.work)), Math.max(...children.map(c => c.events)));
+    }
+
+    function parseItems(end, depth) {
+      if (depth > LIMITS.depth) throw new Error('Il y a trop de groupes imbriqués dans ce motif.');
       const layers = [[]];
       while (true) {
         const tk = peek();
@@ -56,23 +81,24 @@
         if (tk.t === ',') { next(); layers.push([]); continue; }
         if (tk.t === ']' || tk.t === '>') throw new Error('« ' + tk.t + ' » en trop dans "' + src + '"');
 
-        let node = parseAtom();
-        let weight = 1;
-        let reps = 1;
-        // postfix
+        let node = parseAtom(depth);
+        let weight = 1, reps = 1, postfixes = 0;
         while (peek() && ['*', '!', '@'].includes(peek().t)) {
+          if (++postfixes > LIMITS.postfix) throw new Error('Il y a trop de réglages à la suite dans ce motif.');
           const op = next().t;
           if (op === '*') {
-            const n = Math.max(1, Math.round(parseNumber()));
-            node = { type: 'fast', n, node };
+            const n = Math.max(1, Math.round(parseNumber(LIMITS.repeat)));
+            node = bounded({ type: 'fast', n, node }, 1 + n * node.work, n * node.events);
           } else if (op === '!') {
             const tk2 = peek();
-            if (tk2 && tk2.t === 'word' && !isNaN(parseFloat(tk2.v))) reps = Math.max(1, Math.round(parseNumber()));
+            if (tk2 && tk2.t === 'word' && /^[-.0-9]/.test(tk2.v)) reps = Math.max(1, Math.round(parseNumber(LIMITS.repeat)));
             else reps += 1;
-          } else if (op === '@') {
-            weight = Math.max(0.01, parseNumber());
+          } else {
+            weight = Math.max(0.01, parseNumber(LIMITS.weight));
           }
         }
+        expandedItems += reps;
+        if (reps > LIMITS.repeat || expandedItems > LIMITS.items) throw new Error('Ce motif contient trop de répétitions.');
         const layer = layers[layers.length - 1];
         for (let r = 0; r < reps; r++) layer.push({ node, weight });
       }
@@ -80,26 +106,29 @@
     }
 
     function layersToNode(layers) {
-      const seqs = layers.map((items) => ({ type: 'seq', items }));
-      return seqs.length === 1 ? seqs[0] : { type: 'stack', layers: seqs };
+      const seqs = layers.map(items => bounded({ type: 'seq', items },
+        items.reduce((n, it) => n + it.node.work, 1),
+        items.reduce((n, it) => n + it.node.events, 0)));
+      return seqs.length === 1 ? seqs[0] : combined('stack', seqs);
     }
 
-    function parseAtom() {
+    function parseAtom(depth) {
       const tk = next();
       if (!tk) throw new Error('Motif incomplet : "' + src + '"');
-      if (tk.t === '[') return layersToNode(parseItems(']'));
+      if (tk.t === '[') return layersToNode(parseItems(']', depth + 1));
       if (tk.t === '<') {
-        const layers = parseItems('>');
-        const items = layers[0].map((it) => it.node);
+        const layers = parseItems('>', depth + 1);
+        if (layers.length !== 1) throw new Error('Pour superposer des sons dans une alternance, utilise des crochets [ ].');
+        const items = layers[0].map(it => it.node);
         if (!items.length) throw new Error('Alternance vide <> dans "' + src + '"');
-        return { type: 'alt', items };
+        return combined('alt', items);
       }
-      if (tk.t === '~') return { type: 'rest' };
-      if (tk.t === 'word') return { type: 'atom', value: tk.v, pos: tk.pos, len: tk.v.length };
+      if (tk.t === '~') return bounded({ type: 'rest' }, 1, 0);
+      if (tk.t === 'word') return bounded({ type: 'atom', value: tk.v, pos: tk.pos, len: tk.v.length }, 1, 1);
       throw new Error('Symbole inattendu « ' + tk.t + ' » dans "' + src + '"');
     }
 
-    return layersToNode(parseItems(null));
+    return layersToNode(parseItems(null, 0));
   }
 
   function queryNode(node, cyc, s, d, out) {
@@ -143,7 +172,7 @@
       const out = [];
       queryNode(this.root, cycle, 0, 1, out);
       out.sort((a, b) => a.start - b.start);
-      if (this.cache.size > 64) this.cache.clear();
+      if (this.cache.size >= 16) this.cache.delete(this.cache.keys().next().value);
       this.cache.set(cycle, out);
       return out;
     }
@@ -180,7 +209,8 @@
     if (m[2] === '#' || m[2] === 's') midi += 1;
     if (m[2] === 'b') midi -= 1;
     const oct = m[3] !== undefined ? parseInt(m[3], 10) : 3;
-    return midi + 12 * (oct + 1);
+    const result = midi + 12 * (oct + 1);
+    return Number.isFinite(result) && result >= 0 && result <= 127 ? result : null;
   }
 
   function parseScale(str) {
@@ -188,7 +218,7 @@
     const parts = String(str).toLowerCase().split(':');
     let root = 'c3', name = parts[0];
     if (parts.length > 1) { root = parts[0]; name = parts[1]; }
-    const steps = SCALES[name];
+    const steps = parts.length <= 2 && own(SCALES, name) ? SCALES[name] : null;
     if (!steps) throw new Error('Gamme inconnue « ' + name + ' ». Essaie : ' + Object.keys(SCALES).join(', '));
     const rootMidi = noteToMidi(root);
     if (rootMidi === null) throw new Error('Note de base inconnue « ' + root + ' » pour la gamme');
@@ -210,10 +240,20 @@
   const DRUMS = ['bd', 'sd', 'hh', 'oh', 'cp', 'rim', 'lt', 'mt', 'ht', 'cb', 'cr'];
   const WAVES = { saw: 'sawtooth', sawtooth: 'sawtooth', square: 'square', sine: 'sine', tri: 'triangle', triangle: 'triangle', supersaw: 'supersaw' };
 
+  function checkNumber(v, name) {
+    if (!Number.isFinite(v) || Math.abs(v) > 100000) throw new Error('Nombre invalide pour .' + name + '().');
+    return v;
+  }
   function pv(v, name) {
-    if (typeof v === 'number') return v;
+    if (typeof v === 'number') return checkNumber(v, name);
     if (typeof v === 'string') {
       const pat = new Pattern(v);
+      // Vérifier toutes les branches, pas seulement les premiers cycles.
+      for (const token of tokenize(v)) {
+        if (token.t === 'word' && (!decimal.test(token.v) || !Number.isFinite(Number(token.v)) || Math.abs(Number(token.v)) > 100000)) {
+          throw new Error('Le réglage .' + name + '() attend des nombres dans son motif.');
+        }
+      }
       pat.numeric = true;
       return pat;
     }
@@ -244,20 +284,29 @@
     transpose(v) { this.p.transpose = pv(v, 'transpose'); return this; }
     speed(v) { this.p.speedRate = pv(v, 'speed'); return this; }
     wave(w) {
-      const k = WAVES[String(w).toLowerCase()];
+      const name = String(w).toLowerCase();
+      const k = own(WAVES, name) ? WAVES[name] : null;
       if (!k) throw new Error('Forme d\'onde inconnue « ' + w + ' ». Essaie : sine, square, saw, tri, supersaw');
       this.p.wave = k; return this;
     }
     sound(w) { return this.wave(w); }
     scale(str) { this.p.scale = parseScale(str); return this; }
-    fast(n) { if (!(n > 0)) throw new Error('.fast() attend un nombre positif'); this.vitesse *= n; return this; }
-    slow(n) { if (!(n > 0)) throw new Error('.slow() attend un nombre positif'); this.vitesse /= n; return this; }
+    changeSpeed(n, slower) {
+      const speed = slower ? this.vitesse / n : this.vitesse * n;
+      if (typeof n !== 'number' || !Number.isFinite(n) || n <= 0 || speed < LIMITS.minSpeed || speed > LIMITS.maxSpeed) {
+        throw new Error('La vitesse finale de la piste doit rester entre 1/8 et 16 fois sa vitesse normale.');
+      }
+      this.vitesse = speed;
+      return this;
+    }
+    fast(n) { return this.changeSpeed(n, false); }
+    slow(n) { return this.changeSpeed(n, true); }
 
     param(name, cycle, pos) {
       const v = this.p[name];
       if (v instanceof Pattern) {
-        const x = parseFloat(v.valueAt(cycle, pos));
-        return isNaN(x) ? 0 : x;
+        const x = Number(v.valueAt(cycle, pos));
+        return Number.isFinite(x) ? x : 0;
       }
       return v;
     }
@@ -277,7 +326,8 @@
   let mixState = [];                       // réglages voulus, par numéro de piste
   let masterState = Object.assign({}, MASTER_DEFAULT);
   const buses = [];                        // nœuds audio, créés à la demande et réutilisés
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, Number(v) || 0));
+  const finite = v => typeof v === 'number' && Number.isFinite(v);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, finite(v) ? v : 0));
   const mixOf = (i) => mixState[i] || (mixState[i] = Object.assign({}, MIX_DEFAULT));
   const toneHz = (t) => 180 * Math.pow(20000 / 180, clamp(t, 0, 1));
 
@@ -377,20 +427,22 @@
 
   function setMix(i, patch) {
     i = Math.floor(i); if (!(i >= 0 && i < MAX_BUSES)) return;
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return;
     const m = mixOf(i);
-    if ('vol' in patch) m.vol = clamp(patch.vol, 0, 1.5);
-    if ('pan' in patch) m.pan = clamp(patch.pan, -1, 1);
-    if ('echo' in patch) m.echo = clamp(patch.echo, 0, 1);
-    if ('reverb' in patch) m.reverb = clamp(patch.reverb, 0, 1);
-    if ('tone' in patch) m.tone = clamp(patch.tone, 0, 1);
-    if ('mute' in patch) m.mute = !!patch.mute;
-    if ('solo' in patch) m.solo = !!patch.solo;
+    if (own(patch, 'vol') && finite(patch.vol)) m.vol = clamp(patch.vol, 0, 1.5);
+    if (own(patch, 'pan') && finite(patch.pan)) m.pan = clamp(patch.pan, -1, 1);
+    if (own(patch, 'echo') && finite(patch.echo)) m.echo = clamp(patch.echo, 0, 1);
+    if (own(patch, 'reverb') && finite(patch.reverb)) m.reverb = clamp(patch.reverb, 0, 1);
+    if (own(patch, 'tone') && finite(patch.tone)) m.tone = clamp(patch.tone, 0, 1);
+    if (own(patch, 'mute') && typeof patch.mute === 'boolean') m.mute = !!patch.mute;
+    if (own(patch, 'solo') && typeof patch.solo === 'boolean') m.solo = !!patch.solo;
     if (!ctx) return;
-    if ('solo' in patch) applyAllBuses(); else applyBus(i);
+    if (own(patch, 'solo') && typeof patch.solo === 'boolean') applyAllBuses(); else applyBus(i);
   }
   function setMaster(patch) {
-    for (const k of ['low', 'mid', 'high']) if (k in patch) masterState[k] = clamp(patch[k], -12, 9);
-    if ('comp' in patch) masterState.comp = !!patch.comp;
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return;
+    for (const k of ['low', 'mid', 'high']) if (own(patch, k) && finite(patch[k])) masterState[k] = clamp(patch[k], -12, 9);
+    if (own(patch, 'comp') && typeof patch.comp === 'boolean') masterState.comp = !!patch.comp;
     applyMaster();
   }
   function getMix() {
@@ -398,12 +450,13 @@
       master: Object.assign({}, masterState) };
   }
   function loadMix(saved) {
-    if (!saved || typeof saved !== 'object') return;
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return;
     mixState = [];
-    (saved.tracks || []).slice(0, MAX_BUSES).forEach((t, i) => { if (t) { setMix(i, t); } });
+    masterState = Object.assign({}, MASTER_DEFAULT);
+    (Array.isArray(saved.tracks) ? saved.tracks : []).slice(0, MAX_BUSES).forEach((t, i) => { if (t) { setMix(i, t); } });
     mixState.forEach((m) => { if (m) m.solo = false; }); // l'écoute seule ne se garde pas d'une fois sur l'autre
     if (saved.master) setMaster(saved.master);
-    if (ctx) applyAllBuses();
+    if (ctx) { applyAllBuses(); applyMaster(); }
   }
   function resetMix() {
     mixState = []; masterState = Object.assign({}, MASTER_DEFAULT);
@@ -418,8 +471,26 @@
     return Math.min(1, peak);
   }
 
+  // Toute source programmée appartient à une voix qu'on peut libérer ou arrêter.
+  const activeVoices = new Set();
+  let currentVoice = null;
+  function rememberSource(source) {
+    if (currentVoice) currentVoice.sources.push(source);
+    return source;
+  }
+  function oscillator() { return rememberSource(ctx.createOscillator()); }
+  function releaseVoice(voice, stopSources = false) {
+    clearTimeout(voice.timer);
+    activeVoices.delete(voice);
+    for (const source of voice.sources) {
+      if (stopSources) { try { source.stop(); } catch (e) { /* source non démarrée ou déjà terminée */ } }
+      try { source.disconnect(); } catch (e) { /* déjà débranchée */ }
+    }
+    for (const node of voice.outputs) { try { node.disconnect(); } catch (e) { /* déjà débranché */ } }
+  }
+
   function noise(t, len) {
-    const src = ctx.createBufferSource();
+    const src = rememberSource(ctx.createBufferSource());
     src.buffer = noiseBuf; src.loop = true;
     src.start(t, Math.random() * 0.5); src.stop(t + len + 0.05);
     return src;
@@ -435,7 +506,7 @@
     const r = rate || 1;
     switch (name) {
       case 'bd': {
-        const o = ctx.createOscillator(); const g = ctx.createGain();
+        const o = oscillator(); const g = ctx.createGain();
         o.frequency.setValueAtTime(160 * r, t);
         o.frequency.exponentialRampToValueAtTime(42 * r, t + 0.13);
         env(g, t, 1, 0.003, 0.42);
@@ -446,7 +517,7 @@
         const n = noise(t, 0.25); const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1200 * r;
         const g = ctx.createGain(); env(g, t, 0.7, 0.002, 0.2);
         n.connect(hp); hp.connect(g); g.connect(out);
-        const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(200 * r, t);
+        const o = oscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(200 * r, t);
         o.frequency.exponentialRampToValueAtTime(120 * r, t + 0.1);
         const g2 = ctx.createGain(); env(g2, t, 0.6, 0.002, 0.12);
         o.connect(g2); g2.connect(out); o.start(t); o.stop(t + 0.2);
@@ -479,14 +550,14 @@
         return true;
       }
       case 'rim': {
-        const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = 1700 * r;
+        const o = oscillator(); o.type = 'triangle'; o.frequency.value = 1700 * r;
         const g = ctx.createGain(); env(g, t, 0.5, 0.001, 0.04);
         o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.08);
         return true;
       }
       case 'lt': case 'mt': case 'ht': {
         const f = { lt: 90, mt: 135, ht: 190 }[name] * r;
-        const o = ctx.createOscillator(); o.frequency.setValueAtTime(f * 1.6, t);
+        const o = oscillator(); o.frequency.setValueAtTime(f * 1.6, t);
         o.frequency.exponentialRampToValueAtTime(f, t + 0.08);
         const g = ctx.createGain(); env(g, t, 0.8, 0.003, 0.35);
         o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.45);
@@ -496,7 +567,7 @@
         const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900 * r; bp.Q.value = 2;
         const g = ctx.createGain(); env(g, t, 0.45, 0.002, 0.25);
         [540, 800].forEach((f) => {
-          const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f * r;
+          const o = oscillator(); o.type = 'square'; o.frequency.value = f * r;
           o.connect(bp); o.start(t); o.stop(t + 0.3);
         });
         bp.connect(g); g.connect(out);
@@ -507,11 +578,11 @@
   }
 
   function playNote(track, midi, t, dur, out, cyc, pos) {
-    const atk = Math.max(0.002, track.param('attack', cyc, pos));
-    const rel = Math.max(0.01, track.param('release', cyc, pos));
+    const atk = clamp(track.param('attack', cyc, pos), 0.002, 2);
+    const rel = clamp(track.param('release', cyc, pos), 0.01, 4);
     const cutoff = Math.min(18000, Math.max(40, track.param('cutoff', cyc, pos)));
     const q = Math.min(20, Math.max(0.1, track.param('resonance', cyc, pos)));
-    const freq = mtof(midi);
+    const freq = Math.min(ctx.sampleRate * 0.45, mtof(midi));
 
     const filt = ctx.createBiquadFilter(); filt.type = 'lowpass';
     filt.frequency.setValueAtTime(Math.min(18000, cutoff * 2.5), t);
@@ -527,8 +598,8 @@
 
     const end = t + hold + rel + 0.05;
     const oscs = track.p.wave === 'supersaw'
-      ? [-14, -6, 0, 6, 14].map((det) => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.detune.value = det; return o; })
-      : [(() => { const o = ctx.createOscillator(); o.type = track.p.wave; return o; })()];
+      ? [-14, -6, 0, 6, 14].map((det) => { const o = oscillator(); o.type = 'sawtooth'; o.detune.value = det; return o; })
+      : [(() => { const o = oscillator(); o.type = track.p.wave; return o; })()];
     const scaleG = ctx.createGain(); scaleG.gain.value = 1 / Math.sqrt(oscs.length);
     scaleG.connect(filt);
     oscs.forEach((o) => { o.frequency.value = freq; o.connect(scaleG); o.start(t); o.stop(end); });
@@ -537,19 +608,20 @@
   function resolveMidi(track, value, cyc, pos) {
     let midi = null;
     const num = Number(value);
-    if (value !== '' && !isNaN(num)) {
+    if (decimal.test(String(value)) && Number.isFinite(num)) {
       midi = track.p.scale ? degreeToMidi(Math.round(num), track.p.scale) : num;
     } else {
       midi = noteToMidi(value);
     }
-    if (midi === null) return null;
-    return midi + track.param('transpose', cyc, pos);
+    if (midi === null || !Number.isFinite(midi)) return null;
+    const transposed = midi + track.param('transpose', cyc, pos);
+    return Number.isFinite(transposed) && transposed >= 0 && transposed <= 127 ? transposed : null;
   }
 
   function trigger(track, value, t, dur, cyc, pos) {
     // protection des oreilles : même avec .gain(50), on ne dépasse pas 1,5
     const gain = Math.min(1.5, Math.max(0, track.param('gain', cyc, pos)));
-    if (gain <= 0) return;
+    if (gain <= 0 || activeVoices.size >= 512) return;
     const pan = Math.max(-1, Math.min(1, track.param('pan', cyc, pos)));
     const dly = Math.max(0, Math.min(1, track.param('delay', cyc, pos)));
 
@@ -562,21 +634,33 @@
     const bus = track.index >= 0 && track.index < MAX_BUSES ? getBus(track.index) : null;
     last.connect(bus ? bus.in : master);
     if (dly > 0) { const s = ctx.createGain(); s.gain.value = dly; last.connect(s); s.connect(delayIn); }
-    // libère les nœuds après lecture
-    setTimeout(() => { try { vg.disconnect(); last.disconnect(); } catch (e) { /* déjà libéré */ } }, (t - ctx.currentTime + dur + 3) * 1000);
-
-    const name = String(value).split(':')[0].toLowerCase();
-    if (track.kind === 'drum') {
-      let out = vg;
-      const cutoff = track.param('cutoff', cyc, pos);
-      if (cutoff < 19000) {
-        const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.max(40, cutoff);
-        f.connect(vg); out = f;
+    const voice = { sources: [], outputs: vg === last ? [vg] : [vg, last], timer: null };
+    activeVoices.add(voice);
+    currentVoice = voice;
+    try {
+      const name = String(value).split(':')[0].toLowerCase();
+      let drums = false;
+      if (track.kind === 'drum') {
+        let out = vg;
+        const cutoff = track.param('cutoff', cyc, pos);
+        if (cutoff < 19000) {
+          const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.max(40, cutoff);
+          f.connect(vg); out = f;
+        }
+        drums = playDrum(name, t, out, track.param('speedRate', cyc, pos));
       }
-      if (playDrum(name, t, out, track.param('speedRate', cyc, pos))) return;
-    }
-    const midi = resolveMidi(track, value, cyc, pos);
-    if (midi !== null) playNote(track, midi, t, dur, vg, cyc, pos);
+      if (!drums) {
+        const midi = resolveMidi(track, value, cyc, pos);
+        if (midi !== null) playNote(track, midi, t, dur, vg, cyc, pos);
+        else { releaseVoice(voice); return; }
+      }
+      const lifetime = drums ? 1.5 : Math.max(dur, clamp(track.param('attack', cyc, pos), 0.002, 2)) +
+        clamp(track.param('release', cyc, pos), 0.01, 4) + 0.1;
+      voice.timer = setTimeout(() => releaseVoice(voice), Math.max(0, t - ctx.currentTime + lifetime) * 1000);
+    } catch (e) {
+      releaseVoice(voice, true);
+      throw e;
+    } finally { currentVoice = null; }
   }
 
   /* ---------------------------------------------------------------------
@@ -614,15 +698,18 @@
   function tick() {
     const until = cycleAt(ctx.currentTime + LOOKAHEAD);
     if (until <= schedCycle) return;
+    // Après suspension ou onglet en arrière-plan, ne pas rejouer le passé.
+    const from = Math.max(schedCycle, cycleAt(ctx.currentTime - 0.02));
     for (const tr of tracks) {
-      try { scheduleTrack(tr, schedCycle, until); } catch (e) { console.error(e); }
+      try { scheduleTrack(tr, from, until); } catch (e) { console.error(e); }
     }
     schedCycle = until;
   }
 
-  function setBpm(b) {
+  function setBpm(b, list = tracks) {
     b = Number(b);
     if (!(b >= 20 && b <= 300)) throw new Error('bpm() attend un tempo entre 20 et 300');
+    ensureDensity(list, b);
     if (playing && ctx) {
       // ré-ancre l'horloge au dernier point déjà programmé : continuité parfaite
       anchorTime = timeAt(schedCycle);
@@ -635,53 +722,152 @@
     if (delayNode) delayNode.delayTime.value = Math.min(1.9, (60 / b) * 0.75);
   }
 
-  // Repère où se trouve chaque texte "..." dans le code (pour allumer les mots qui jouent)
-  function stringLiterals(code) {
-    const out = [];
-    const re = /(\/\/.*$)|"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'/gm;
-    let m;
-    while ((m = re.exec(code))) {
-      if (m[1]) continue;
-      out.push({ text: m[2] !== undefined ? m[2] : m[3], at: m.index + 1, used: false });
+  // Grammaire fermée :
+  // programme = (commande (';' | saut de ligne))* ; commande =
+  // bpm(nombre) | (s|sound|note|n)(texte) (.méthode(texte|nombre))*.
+  // Les littéraux ne sont jamais exécutés comme du JavaScript.
+  function readProgram(code) {
+    if (typeof code !== 'string') throw new Error('Le morceau doit être un texte.');
+    if (code.length > LIMITS.code) throw new Error('Ce morceau est trop long (16 384 caractères maximum).');
+    let p = 0, commands = [];
+    function syntax(message) {
+      const err = new SyntaxError(message + ' (ligne ' + (code.slice(0, p).split('\n').length) + ').');
+      throw err;
     }
-    return out;
+    function skip() {
+      const start = p;
+      while (p < code.length) {
+        if (/\s/.test(code[p])) { p++; continue; }
+        if (code.startsWith('//', p)) {
+          const end = code.indexOf('\n', p + 2);
+          p = end === -1 ? code.length : end;
+        } else if (code.startsWith('/*', p)) {
+          const end = code.indexOf('*/', p + 2);
+          if (end === -1) syntax('Ferme le commentaire avec */');
+          p = end + 2;
+        } else break;
+      }
+      return /[\r\n]/.test(code.slice(start, p));
+    }
+    function expect(c) {
+      skip();
+      if (code[p] !== c) syntax('Il manque « ' + c + ' »');
+      p++;
+    }
+    function identifier() {
+      skip();
+      const m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(code.slice(p));
+      if (!m) syntax('Une commande musicale est attendue');
+      p += m[0].length;
+      return m[0];
+    }
+    function literal() {
+      skip();
+      const quote = code[p];
+      if (quote === '"' || quote === "'") {
+        const at = ++p;
+        while (p < code.length && code[p] !== quote) {
+          // Aucune échappée JavaScript : l'index d'animation reste exact.
+          if (/[\\\r\n]/.test(code[p])) syntax('Écris ton motif sur une ligne, sans barre oblique inversée');
+          p++;
+        }
+        if (p === code.length) syntax('Ferme le guillemet du motif');
+        return { value: code.slice(at, p++), at };
+      }
+      const m = /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?/.exec(code.slice(p));
+      if (!m) syntax('Un nombre ou un texte entre guillemets est attendu');
+      p += m[0].length;
+      const value = Number(m[0]);
+      if (!Number.isFinite(value)) syntax('Le nombre est trop grand');
+      return { value, at: -1 };
+    }
+    function argument() {
+      expect('(');
+      const arg = literal();
+      expect(')');
+      return arg;
+    }
+    skip();
+    while (p < code.length) {
+      if (code[p] === ';') { p++; skip(); continue; }
+      if (commands.length >= LIMITS.commands) throw new Error('Ce morceau contient trop de commandes.');
+      const name = identifier();
+      if (!FUNCS.includes(name)) throw new Error(name + ' is not defined');
+      const arg = argument(), methods = [];
+      let lineBreak = skip();
+      while (code[p] === '.') {
+        if (name === 'bpm') syntax('bpm() ne peut pas avoir de réglage à la suite');
+        if (methods.length >= LIMITS.methods) throw new Error('Cette piste contient trop de réglages.');
+        p++;
+        const method = identifier();
+        if (!METHODS.includes(method)) throw new Error(method + ' is not a function');
+        methods.push({ name: method, arg: argument().value });
+        lineBreak = skip();
+      }
+      commands.push({ name, arg, methods });
+      if (code[p] === ';') { p++; skip(); }
+      else if (p < code.length && !lineBreak) syntax('Sépare les commandes par un saut de ligne ou un point-virgule');
+    }
+    return commands;
+  }
+
+  function ensureDensity(list, bpm) {
+    let events = 0, rate = 0;
+    for (const tr of list) {
+      const voices = tr.p.wave === 'supersaw' ? 5 : 1;
+      const cost = tr.pat.root.events * voices;
+      events += cost;
+      rate += cost * tr.vitesse * bpm / 240;
+    }
+    if (events > LIMITS.events || rate > LIMITS.density) {
+      throw new Error('Trop de sons en même temps : retire quelques répétitions ou pistes.');
+    }
+  }
+
+  function validate(code, defaultBpm = 120) {
+    const created = [];
+    let newBpm = defaultBpm;
+    let warnings;
+    try {
+      // Construire tout le morceau avant de toucher aux pistes ou au tempo en cours.
+      for (const cmd of readProgram(code)) {
+        if (cmd.name === 'bpm') {
+          if (typeof cmd.arg.value !== 'number' || !(cmd.arg.value >= 20 && cmd.arg.value <= 300)) {
+            throw new Error('bpm() attend un tempo entre 20 et 300');
+          }
+          newBpm = cmd.arg.value;
+          continue;
+        }
+        if (created.length >= LIMITS.tracks) throw new Error('Le Studio accepte au maximum 16 pistes.');
+        const tr = new Track(cmd.name === 's' || cmd.name === 'sound' ? 'drum' : 'note', cmd.arg.value);
+        tr.srcAt = cmd.arg.at;
+        tr.index = created.length;
+        for (const method of cmd.methods) tr[method.name](method.arg);
+        created.push(tr);
+      }
+      ensureDensity(created, newBpm);
+      warnings = unknownSounds(created);
+    } catch (e) {
+      const h = humanError(e, typeof code === 'string' && code.length <= LIMITS.code ? code : '');
+      return { ok: false, error: h.msg, fix: h.fix };
+    }
+    return { ok: true, tracks: created, bpm: newBpm, warnings };
   }
 
   function evaluate(code) {
-    const created = [];
-    let newBpm = null;
-    const lits = stringLiterals(code);
-    let lastAt = -1;
-    const place = (t, p) => {
-      const l = lits.find((x) => !x.used && x.at > lastAt && x.text === p);
-      if (l) { l.used = true; t.srcAt = l.at; lastAt = l.at; } else t.srcAt = -1;
-      t.index = created.length;
-      created.push(t);
-      return t;
-    };
-    const api = {
-      s: (p) => place(new Track('drum', p), p),
-      note: (p) => place(new Track('note', p), p),
-      bpm: (b) => { newBpm = b; },
-    };
-    api.sound = api.s; api.n = api.note;
-    try {
-      const fn = new Function('s', 'sound', 'note', 'n', 'bpm', '"use strict";\n' + code);
-      fn(api.s, api.sound, api.note, api.n, api.bpm);
-    } catch (e) {
-      const h = humanError(e, code);
-      return { ok: false, error: h.msg, fix: h.fix };
-    }
-    try { if (newBpm !== null) setBpm(newBpm); } catch (e) { return { ok: false, error: e.message }; }
+    const checked = validate(code, bpmValue);
+    if (!checked.ok) return checked;
+    const { tracks: created, bpm: newBpm, warnings } = checked;
+    if (newBpm !== bpmValue) setBpm(newBpm, created);
     evalGen++;
-    created.forEach((t) => { t.gen = evalGen; });
+    created.forEach(t => { t.gen = evalGen; });
     tracks = created;
-    return { ok: true, gen: evalGen, tracks: created, bpm: bpmValue, warnings: unknownSounds(created) };
+    return { ok: true, gen: evalGen, tracks: created, bpm: bpmValue, warnings };
   }
 
   /* ---------- Messages d'erreur compréhensibles par un enfant ---------- */
   const FUNCS = ['s', 'note', 'bpm', 'sound', 'n'];
-  const METHODS = ['gain', 'cutoff', 'lpf', 'resonance', 'attack', 'release', 'pan', 'delay', 'transpose', 'speed', 'wave', 'scale', 'fast', 'slow'];
+  const METHODS = ['gain', 'cutoff', 'lpf', 'resonance', 'attack', 'release', 'pan', 'delay', 'transpose', 'speed', 'wave', 'sound', 'scale', 'fast', 'slow'];
 
   function distance(a, b) {
     const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
@@ -751,8 +937,7 @@
       if (/\(\s*[Oo](?=[.,\d)])/.test(code)) {
         return { msg: 'Tu as tapé la lettre O au lieu du chiffre 0. Les nombres s\'écrivent avec des chiffres : 0.8', fix: code.replace(/\(\s*[Oo](?=[.,\d)])/g, '(0') };
       }
-      const bl = lines.findIndex((l) => { try { new Function(l.replace(/\/\/.*$/, '')); return false; } catch (err) { return true; } });
-      return { msg: `Le code est mal écrit${bl >= 0 ? ' à la ligne ' + (bl + 1) : ' quelque part'}. Vérifie les guillemets " et les parenthèses ( ). Si tu es perdu, le bouton ↶ sous le code revient en arrière.` };
+      return { msg: msg + ' Vérifie les guillemets et les parenthèses. Le bouton ↶ revient en arrière.' };
     }
     let m = /^(\w+) is not defined/.exec(msg);
     if (m) {
@@ -777,29 +962,55 @@
   // Sons de batterie inconnus (ex : s("kick")) : la musique joue, mais on prévient.
   function unknownSounds(list) {
     const bad = new Set();
-    for (const t of list) {
-      if (t.kind !== 'drum') {
-        for (let c = 0; c < 4; c++) for (const e of t.events(c)) {
-          const name = String(e.value).toLowerCase();
-          if (noteToMidi(name) === null && isNaN(Number(name))) bad.add(name);
-        }
-        continue;
+    for (const tr of list) {
+      const seen = new Set();
+      function check(node) {
+        if (seen.has(node)) return;
+        seen.add(node);
+        if (node.type === 'atom') {
+          const raw = String(node.value).toLowerCase();
+          const name = tr.kind === 'drum' ? raw.split(':')[0] : raw;
+          if (tr.kind === 'drum' && DRUMS.includes(name)) return;
+          const n = Number(name);
+          const validNumber = decimal.test(name) && Number.isFinite(n) &&
+            (tr.p.scale ? Number.isFinite(degreeToMidi(Math.round(n), tr.p.scale)) && Math.abs(n) <= 128 : n >= 0 && n <= 127);
+          if (noteToMidi(name) === null && !validNumber) bad.add(name);
+        } else if (node.type === 'seq') node.items.forEach(it => check(it.node));
+        else if (node.type === 'stack') node.layers.forEach(check);
+        else if (node.type === 'alt') node.items.forEach(check);
+        else if (node.type === 'fast') check(node.node);
       }
-      for (let c = 0; c < 4; c++) {
-        for (const e of t.events(c)) {
-          const name = String(e.value).split(':')[0].toLowerCase();
-          if (!DRUMS.includes(name) && noteToMidi(name) === null && isNaN(Number(name))) bad.add(name);
-        }
-      }
+      check(tr.pat.root);
     }
     return [...bad];
+  }
+
+  // Format local, versionné. Aucun code n'est joué à l'import.
+  function exportProject(code) {
+    if (typeof code !== 'string' || code.length > LIMITS.code) throw new Error('Ce morceau est trop long ou invalide.');
+    const result = validate(code);
+    if (!result.ok) throw new Error('Corrige le code avant de l’exporter : ' + result.error);
+    return JSON.stringify({ format: 'pulse-code', version: 1, code }, null, 2);
+  }
+  function importProject(text) {
+    if (typeof text !== 'string' || text.length > 100000) throw new Error('Ce fichier Pulse est trop volumineux.');
+    let project;
+    try { project = JSON.parse(text); } catch (e) { throw new Error('Ce fichier n’est pas un morceau Pulse lisible.'); }
+    if (!project || typeof project !== 'object' || Array.isArray(project) || project.format !== 'pulse-code' ||
+      project.version !== 1 || typeof project.code !== 'string' || Object.keys(project).some(k => !['format', 'version', 'code'].includes(k))) {
+      throw new Error('Ce format de morceau Pulse n’est pas reconnu.');
+    }
+    const result = validate(project.code);
+    if (!result.ok) throw new Error(result.error);
+    return project.code;
   }
 
   /* ---------- Volume général ---------- */
   let volume = 0.7;
   function setVolume(v) {
-    volume = Math.max(0, Math.min(1, Number(v)));
-    if (master) { master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setTargetAtTime(volume, ctx.currentTime, 0.02); }
+    if (!finite(v)) return;
+    volume = Math.max(0, Math.min(1, v));
+    if (master && (playing || activeVoices.size)) { master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setTargetAtTime(volume, ctx.currentTime, 0.02); }
   }
 
   /* ---------- Enregistrement en .wav ---------- */
@@ -811,10 +1022,11 @@
     rec = { node, left: [], right: [], frames: 0 };
     const MAX = ctx.sampleRate * 300; // 5 minutes maximum
     node.onaudioprocess = (ev) => {
-      if (!rec || rec.frames > MAX) return;
-      rec.left.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
-      rec.right.push(new Float32Array(ev.inputBuffer.getChannelData(1)));
-      rec.frames += ev.inputBuffer.length;
+      if (!rec || rec.frames >= MAX) return;
+      const count = Math.min(ev.inputBuffer.length, MAX - rec.frames);
+      rec.left.push(new Float32Array(ev.inputBuffer.getChannelData(0).subarray(0, count)));
+      rec.right.push(new Float32Array(ev.inputBuffer.getChannelData(1).subarray(0, count)));
+      rec.frames += count;
     };
     analyser.connect(node);
     node.connect(ctx.destination); // nécessaire pour que le nœud tourne (il ne produit que du silence)
@@ -861,27 +1073,29 @@
   }
 
   function stop() {
-    if (!playing) return;
+    const wasPlaying = playing;
     playing = false;
     clearInterval(timer); timer = null;
     tracks = [];
     hits = [];
+    for (const voice of activeVoices) releaseVoice(voice, true);
     if (master) {
-      // coupe brièvement le master pour éviter les queues de sons
+      // Ne pas remonter le volume tout seul : les queues d'écho/réverb
+      // restent inaudibles jusqu'à la prochaine lecture volontaire.
       const now = ctx.currentTime;
       master.gain.cancelScheduledValues(now);
       master.gain.setValueAtTime(master.gain.value, now);
       master.gain.linearRampToValueAtTime(0, now + 0.05);
-      master.gain.setValueAtTime(0, now + 0.4);
-      master.gain.linearRampToValueAtTime(volume, now + 0.45);
     }
-    listeners.forEach((f) => f('stop'));
+    if (wasPlaying) listeners.forEach(f => f('stop'));
   }
 
   // Pré-écoute d'un son seul (pour les boutons « écouter »)
   function preview(kind, value) {
     ensureAudio();
     if (ctx.state === 'suspended') ctx.resume();
+    master.gain.cancelScheduledValues(ctx.currentTime);
+    master.gain.setValueAtTime(volume, ctx.currentTime);
     const t = new Track(kind, value);
     t.p.gain = 0.9;
     const now = ctx.currentTime + 0.02;
@@ -890,7 +1104,7 @@
 
   global.Pulse = {
     Pattern, Track, parseMini, noteToMidi, SCALES, DRUMS,
-    evaluate, start, stop, preview, setBpm, setVolume, startRecording, stopRecording,
+    evaluate, validate, exportProject, importProject, limits: LIMITS, start, stop, preview, setBpm, setVolume, startRecording, stopRecording,
     isRecording: () => !!rec,
     isPlaying: () => playing,
     getTracks: () => tracks,

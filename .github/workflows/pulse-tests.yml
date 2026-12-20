@@ -1,0 +1,33 @@
+name: Tests du moteur Pulse
+
+on:
+  pull_request:
+    paths:
+      - 'js/**'
+      - 'index.html'
+      - 'tests/**'
+      - '.github/workflows/pulse-tests.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'js/**'
+      - 'index.html'
+      - 'tests/**'
+      - '.github/workflows/pulse-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  moteur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntaxe
+        run: for f in js/*.js; do node --check "$f" || exit 1; done
+      - name: Régressions du langage musical
+        run: node --test tests/engine.test.cjs
