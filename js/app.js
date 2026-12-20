@@ -82,6 +82,7 @@
 
   /* ---------- statistiques et badges ---------- */
   const stats = Object.assign({ plays: 0, fixes: 0, maxTracks: 0, presets: [], recordings: 0, themeChanged: 0, noHelpWins: 0 }, store.get('stats', {}));
+  if (!Array.isArray(stats.presets)) stats.presets = [];
   function bump(k, n = 1) { stats[k] = (stats[k] || 0) + n; store.set('stats', stats); checkBadges(); }
   function gotBadges() { return store.get('badges', {}); }
   const badgeQueue = [];
@@ -321,14 +322,14 @@
           <span class="ed-hint only-keyboard"><span class="kbd">Ctrl</span>+<span class="kbd">Entrée</span> jouer · <span class="kbd">Ctrl</span>+<span class="kbd">.</span> stop</span>
           ${tools.has('zoom') ? `<span class="ed-zoom"><button class="ed-zm" title="Loupe : change la taille du code" aria-label="Loupe : change la taille du code">🔍<small>Taille</small></button></span>` : ''}
         </div>
-        <div class="ed-body"><pre aria-hidden="true"></pre><textarea rows="1" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Code de la musique"></textarea></div>
+        <div class="ed-body"><pre aria-hidden="true"></pre><textarea rows="1" maxlength="${window.Pulse.limits.code}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Code de la musique"></textarea></div>
         ${cats.length || tools.has('cursor') ? `<div class="ed-tabs" role="tablist" aria-label="Boutons rapides">
           ${cats.map((c) => `<button class="ed-tab" role="tab" data-cat="${c.id}" tabindex="-1"><span aria-hidden="true">${c.icon}</span><small>${c.name}</small></button>`).join('')}
           ${tools.has('cursor') ? `<span class="ed-quick"><span class="ed-quick-l">Curseur :</span>
-            <button class="key act" data-act="left" tabindex="-1" aria-label="Curseur à gauche">◀</button>
-            <button class="key act" data-act="right" tabindex="-1" aria-label="Curseur à droite">▶</button>
-            <button class="key act" data-act="back" tabindex="-1" aria-label="Effacer">⌫</button>
-            <button class="key act" data-act="undo" tabindex="-1" aria-label="Annuler">↶</button>
+            <button class="key act" data-act="left" aria-label="Curseur à gauche">◀</button>
+            <button class="key act" data-act="right" aria-label="Curseur à droite">▶</button>
+            <button class="key act" data-act="back" aria-label="Effacer">⌫</button>
+            <button class="key act" data-act="undo" aria-label="Annuler">↶</button>
           </span>` : ''}
         </div>` : ''}
         ${cats.length ? '<div class="ed-keys" aria-label="Touches magiques"></div>' : ''}
@@ -392,11 +393,21 @@
       if (!keys) return;
       cat = id;
       const c = KEY_CATS.find((x) => x.id === id);
-      keys.innerHTML = c.keys.map((k, i) => `<button class="key ${k.cls || ''}" data-i="${i}"${k.t && !k.line ? ` data-k="${esc(k.t)}"` : ''} tabindex="-1"${k.aria ? ` aria-label="${esc(k.aria)}"` : ''}>${esc(k.label || k.t)}${!k.label && KEY_FR[k.t] ? `<small>${KEY_FR[k.t]}</small>` : ''}</button>`).join('');
-      $$('.ed-tab', tabs).forEach((b) => { const on = b.dataset.cat === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+      keys.innerHTML = c.keys.map((k, i) => `<button class="key ${k.cls || ''}" data-i="${i}"${k.t && !k.line ? ` data-k="${esc(k.t)}"` : ''}${k.aria ? ` aria-label="${esc(k.aria)}"` : ''}>${esc(k.label || k.t)}${!k.label && KEY_FR[k.t] ? `<small>${KEY_FR[k.t]}</small>` : ''}</button>`).join('');
+      $$('.ed-tab', tabs).forEach((b) => { const on = b.dataset.cat === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
       keys.scrollTop = 0;
     }
     showCat(cat);
+    if (tabs) tabs.addEventListener('keydown', e => {
+      const current = e.target.closest('.ed-tab');
+      if (!current || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+      const all = $$('.ed-tab', tabs), i = all.indexOf(current);
+      const n = e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 :
+        (i + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length;
+      e.preventDefault();
+      showCat(all[n].dataset.cat);
+      all[n].focus();
+    });
     if (tabs) tabs.addEventListener('pointerdown', (e) => { if (e.target.closest('.ed-tab, .key')) e.preventDefault(); });
     if (tabs) tabs.addEventListener('click', (e) => {
       const q = e.target.closest('[data-act]'); if (q) { moveAction(q.dataset.act, document.activeElement === ta); return; }
@@ -1208,7 +1219,7 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
   }
 
   function renderStudio() {
-    const saved = store.get('studio', null);
+    const saved = store.get('studio', '');
     const tools = myTools();
     const locked = ALL_TOOLS.filter((t) => !tools.has(t));
     const hide = (t) => (tools.has(t) ? '' : ' hidden');
@@ -1230,6 +1241,9 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
             <div class="tempo"${hide('tempo')}><label for="tempo">🐢 Vitesse 🐇</label><input type="range" id="tempo" min="60" max="180" step="1"><output id="tempo-out"></output></div>
             <button class="btn rec-btn" id="rec-btn"${hide('record')} title="Enregistrer la musique dans un fichier .wav">⏺ Enregistrer</button>
             <button class="btn mix-btn" id="mix-btn"${hide('mixer')} title="Régler le volume, l'écho, la réverb… de chaque piste">🎚️ Table de mixage</button>
+            <button class="btn" id="project-export"${ANDROID ? ' hidden' : ''} title="Garder le code du morceau sur ton appareil">Exporter le code</button>
+            <button class="btn" id="project-import"${ANDROID ? ' hidden' : ''} title="Ouvrir un fichier Pulse déjà exporté">Importer un morceau</button>
+            <input id="project-file" type="file" accept=".pulse,application/json" hidden>
             <button class="btn btn-stage" id="stage-btn"${hide('stage')} title="Le code en grand, avec des images qui bougent avec la musique">🎬 Mode scène</button>
           </div>
         </div>
@@ -1262,6 +1276,37 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
       if (activeEditor === ed) tempoTimer = setTimeout(() => ed.play(), 120);
     });
     syncTempo();
+
+
+    $('#project-export').addEventListener('click', () => {
+      try {
+        const data = window.Pulse.exportProject(ed.getCode());
+        const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+        const a = document.createElement('a');
+        a.href = url; a.download = 'mon-morceau.pulse';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        toast('Ton code est prêt à être téléchargé.');
+      } catch (e) { toast(e.message); }
+    });
+    const projectFile = $('#project-file');
+    $('#project-import').addEventListener('click', () => projectFile.click());
+    let importToken = 0;
+    projectFile.addEventListener('change', async () => {
+      const token = ++importToken;
+      const file = projectFile.files[0]; projectFile.value = '';
+      if (!file) return;
+      try {
+        if (file.size > 100000) throw new Error('Ce fichier Pulse est trop volumineux.');
+        const incoming = window.Pulse.importProject(await file.text());
+        if (token !== importToken || !document.body.contains(ed.root)) return;
+        confirmSheet('Ouvrir ce morceau ?', 'Ton code actuel sera remplacé. Tu peux revenir en arrière avec Annuler. Le morceau ne joue pas tout seul.', 'Oui, ouvrir', () => {
+          window.Pulse.stop();
+          ed.setCode(incoming);
+          toast('Morceau ouvert. Appuie sur Jouer pour l’écouter.');
+        });
+      } catch (e) { if (token === importToken && document.body.contains(ed.root)) ed.msg(e.message, 'err'); }
+    });
 
     $('#presets').addEventListener('click', (e) => {
       const c = e.target.closest('.chip[data-i]'); if (!c) return;
@@ -1845,7 +1890,7 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
 
   function router() {
     const [name, arg] = location.hash.replace(/^#/, '').split('/');
-    const r = ROUTES[name] ? name : 'accueil';
+    const r = Object.prototype.hasOwnProperty.call(ROUTES, name) ? name : 'accueil';
     // on change de page : l'ancienne bulle ne concerne plus ce qu'on voit
     if (r + '/' + (arg || '') !== lastRoute) { const t = $('#toast'); if (t) t.classList.remove('show'); }
     // la musique continue sur les pages sans code (badges, matériel, à propos) ; ■ en haut l'arrête

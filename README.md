@@ -182,11 +182,54 @@ Inspiré de la mini-notation de [TidalCycles](https://tidalcycles.org) et [Strud
 
 Effets : `.fast()`, `.slow()`, `.gain()`, `.delay()`, `.pan()`, `.wave()`, `.cutoff()`, `.resonance()`, `.speed()`, `.transpose()`, `.scale()`, `.attack()`, `.release()`…
 
+Le langage du Studio est volontairement distinct de JavaScript. Les programmes sont des appels à
+`s()`, `sound()`, `note()`, `n()`, `bpm()` suivis des réglages ci-dessus (alias `.lpf()` et `.sound()` inclus).
+Les commandes sont séparées par une nouvelle ligne ou un point-virgule ; les commentaires `//`
+et `/* … */` sont permis. Les motifs sont entre guillemets droits simples ou doubles. Pas de variables,
+de boucles JavaScript, d'accès à la page, au réseau ou au stockage. Les erreurs ne remplacent pas le morceau en cours.
+
+Des limites évitent de bloquer un appareil peu puissant : 16 384 caractères par morceau, 16 pistes,
+2 048 caractères par motif, 16 niveaux de groupes, facteurs de répétition jusqu'à 64, vitesses finales
+de piste de 1/8 à 16, densité totale et polyphonie bornées. Les durées d'attaque (2 s) et de relâchement (4 s)
+sont plafonnées en synthèse. Un morceau extrêmement dense ou un ancien brouillon utilisant du JavaScript
+arbitraire doit être simplifié.
+
+### Mes morceaux (navigateur)
+
+- **Exporter le code** : télécharge un fichier `.pulse` (JSON format Pulse Code v1) quand le morceau est valide.
+- **Importer un morceau** : vérifie la taille, le format et le langage ; demande confirmation avant de remplacer
+  le code. L’import ne lance jamais la lecture. Un fichier invalide laisse le morceau précédent intact.
+- Ce fichier contient le code musical, pas les badges, le mixeur ni un fichier son. L'enregistrement WAV reste séparé.
+- Les deux boutons sont masqués dans l'application Android embarquée tant que son sélecteur de fichier natif
+  n'est pas implémenté et testé. Le navigateur mobile et le site de bureau disposent de cette fonction.
+
+### Tests
+
+Sans dépendance à installer pour tester le moteur (Node.js 22+ recommandé) :
+
+```bash
+node --test tests/engine.test.cjs
+for f in js/*.js; do node --check "$f"; done
+```
+
+Tests de navigation, audio et import/export avec Chromium/Playwright (sur une copie locale du site) :
+
+```bash
+npm install --no-save playwright@1.66.1
+npx playwright install chromium
+node tests/browser.cjs
+```
+
+On peut aussi fournir `PLAYWRIGHT_PATH`, `CHROMIUM_PATH` et `PULSE_TEST_OUTPUT` pour utiliser les outils
+déjà installés et choisir le dossier de captures. Le script démarre son propre serveur HTTP local et interdit
+les requêtes réseau externes. Le site lui-même ne charge aucune de ces dépendances.
+
 ### Structure
 
 ```
 index.html          page unique (navigation par #ancre)
 css/style.css       styles (thèmes clair et sombre)
+js/theme.js         thème initial, sans script intégré à la page
 js/engine.js        moteur : parseur de mini-notation, horloge, synthèse, table de mixage, enregistrement
 js/content.js       leçons, exercices, matériel, morceaux d'exemple, glossaire
 js/icons.js         ~95 icônes SVG maison (remplacent automatiquement les émoticônes affichées)

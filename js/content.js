@@ -394,7 +394,7 @@ note("<[c3,eb3,g3] [ab2,c3,eb3] [bb2,d3,f3] [g2,bb2,d3]>").wave("supersaw").atta
       goal: '<strong>3 contre 4</strong> : un son joué 3 fois par tour et un autre 4 fois par tour, en même temps. Ça s\'appelle un polyrythme !',
       starter: `s("bd*4")`, hint: 'Utilise la virgule [a*3, b*4] ou deux pistes.', solution: `s("[lt*3, hh*4]")`,
       check(tr) {
-        const all = {};
+        const all = Object.create(null);
         tr.forEach((t) => H.events(t).forEach((e) => { (all[e.value] = all[e.value] || new Set()).add(Math.round(e.start * 1000) / 1000); }));
         const reg = (n) => Object.values(all).some((s) => H.sameStarts([...s].sort((a, b) => a - b), Array.from({ length: n }, (_, i) => i / n)));
         if (!reg(3)) return { ok: false, msg: 'Il manque un son joué exactement 3 fois, régulièrement.' };
