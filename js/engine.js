@@ -1020,13 +1020,19 @@
     if (rec) return;
     const node = ctx.createScriptProcessor(4096, 2, 2);
     rec = { node, left: [], right: [], frames: 0 };
-    const MAX = ctx.sampleRate * 300; // 5 minutes maximum
+    // Même plafond PCM que le pont Android (64 Mio, en-tête compris).
+    // Cinq minutes au plus, moins pour les taux d'échantillonnage élevés.
+    const MAX = Math.min(ctx.sampleRate * 300, Math.floor((64 * 1024 * 1024 - 44) / 4));
     node.onaudioprocess = (ev) => {
       if (!rec || rec.frames >= MAX) return;
       const count = Math.min(ev.inputBuffer.length, MAX - rec.frames);
       rec.left.push(new Float32Array(ev.inputBuffer.getChannelData(0).subarray(0, count)));
       rec.right.push(new Float32Array(ev.inputBuffer.getChannelData(1).subarray(0, count)));
       rec.frames += count;
+      if (rec.frames >= MAX) {
+        const full = rec;
+        setTimeout(() => { if (rec === full) listeners.forEach(f => f('recording-limit')); }, 0);
+      }
     };
     analyser.connect(node);
     node.connect(ctx.destination); // nécessaire pour que le nœud tourne (il ne produit que du silence)

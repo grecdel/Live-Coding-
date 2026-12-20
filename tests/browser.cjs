@@ -109,6 +109,7 @@ async function delay(ms){await new Promise(r=>setTimeout(r,ms))}
         assert.equal(wavBytes.toString('ascii',8,12),'WAVE');
         assert.ok(wavBytes.length>44);
         assert.equal(wavBytes.readUInt32LE(40),wavBytes.length-44);
+        await fs.writeFile(path.join(output, 'pulse-generated.wav'), wavBytes);
         await p.getByRole('button',{name:'OK',exact:true}).click();
         await p.locator('#global-stop').click();
       }

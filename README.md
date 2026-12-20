@@ -194,14 +194,22 @@ de piste de 1/8 à 16, densité totale et polyphonie bornées. Les durées d'att
 sont plafonnées en synthèse. Un morceau extrêmement dense ou un ancien brouillon utilisant du JavaScript
 arbitraire doit être simplifié.
 
-### Mes morceaux (navigateur)
+### Mes morceaux (navigateur et application Android)
 
 - **Exporter le code** : télécharge un fichier `.pulse` (JSON format Pulse Code v1) quand le morceau est valide.
 - **Importer un morceau** : vérifie la taille, le format et le langage ; demande confirmation avant de remplacer
   le code. L’import ne lance jamais la lecture. Un fichier invalide laisse le morceau précédent intact.
 - Ce fichier contient le code musical, pas les badges, le mixeur ni un fichier son. L'enregistrement WAV reste séparé.
-- Les deux boutons sont masqués dans l'application Android embarquée tant que son sélecteur de fichier natif
-  n'est pas implémenté et testé. Le navigateur mobile et le site de bureau disposent de cette fonction.
+- Dans l'application Android, les boutons utilisent le sélecteur de documents du téléphone. Le fichier est limité
+  à 100 000 octets, le texte UTF-8 et le format sont contrôlés, puis le moteur musical vérifie le code avant confirmation.
+  Le passage dans le sélecteur met la lecture en pause comme toute sortie de Pulse. Le code courant reste inchangé
+  si le fichier est refusé ou si tu annules. Une ancienne version du pont Android ne montre pas ces boutons.
+- Après une erreur d'écriture du fournisseur de documents, un fichier incomplet peut subsister : Pulse affiche
+  l'erreur au lieu d'annoncer un succès. Le vrai sélecteur Android et les fournisseurs de stockage restent à vérifier
+  sur téléphone avant une publication de cette version.
+- Le WAV est limité à 5 minutes et à 64 Mio en PCM stéréo (ce qui peut réduire la durée maximale à taux
+  d'échantillonnage élevé). L'application Android transmet l'audio au pont en blocs de 192 Kio et n'annonce l'export
+  qu'après validation de toutes les données et fermeture du fichier.
 
 ### Tests
 
@@ -210,6 +218,7 @@ Sans dépendance à installer pour tester le moteur (Node.js 22+ recommandé) :
 ```bash
 node --test tests/engine.test.cjs
 for f in js/*.js; do node --check "$f"; done
+bash tests/native/run.sh  # JDK 17+ : politique WebView et transactions WAV
 ```
 
 Tests de navigation, audio et import/export avec Chromium/Playwright (sur une copie locale du site) :
@@ -218,11 +227,15 @@ Tests de navigation, audio et import/export avec Chromium/Playwright (sur une co
 npm install --no-save playwright@1.66.1
 npx playwright install chromium
 node tests/browser.cjs
+node tests/native-browser.cjs  # contrat du pont avec Android simulé, pas un émulateur
 ```
 
 On peut aussi fournir `PLAYWRIGHT_PATH`, `CHROMIUM_PATH` et `PULSE_TEST_OUTPUT` pour utiliser les outils
-déjà installés et choisir le dossier de captures. Le script démarre son propre serveur HTTP local et interdit
-les requêtes réseau externes. Le site lui-même ne charge aucune de ces dépendances.
+déjà installés et choisir le dossier de captures. Les scripts démarrent leur propre serveur HTTP local et interdisent
+les requêtes réseau externes. Le site lui-même ne charge aucune de ces dépendances. Le WAV produit par le mock
+peut être passé à `bash tests/native/run.sh /chemin/native-mock-generated.wav` pour contrôler son format et
+sa reconstitution octet par octet par le code Java.
+
 
 ### Structure
 
@@ -249,6 +262,14 @@ Pour ajouter une leçon, un exercice ou un équipement : modifier `js/content.js
 ./android/build.sh        # Java 17+, Python 3 et curl suffisent → android/dist/pulse.apk
 ```
 
+- Le pont Java ne charge que les assets explicitement listés de l'origine HTTPS locale ; la seule ressource réseau
+  autorisée est le fichier officiel de version en GET. Les liens pédagogiques HTTPS sont ouverts hors WebView.
+  Les iframes, scripts et contenus externes ne sont pas autorisés par la politique de contenu. Le pont
+  `addJavascriptInterface` n'expose cependant pas d'origine par appel : ces restrictions sont une défense en
+  profondeur, pas une authentification des frames ni une certification de sécurité. Le téléphone réel reste à tester.
+- Enregistrement Android 10+ : fichier MediaStore marqué en attente jusqu'à son écriture complète, suppression
+  en cas d'échec traité ; Android 7–9 : temporaire et nom final unique dans le répertoire Pulse. Une fermeture
+  forcée du processus peut laisser un temporaire/orphelin qu'Android ou l'utilisateur devra nettoyer.
 - Le SDK Android n'est pas nécessaire : le script télécharge les outils depuis Maven Central, et `android/tools/apkbuild.py` fabrique lui-même le manifeste et la table de ressources. L'appli cible Android 16 (API 36).
 - **Nouvelle version** : ajouter une entrée en tête de `js/changelog.js`, monter `versionCode`/`versionName` dans `android/tools/apkbuild.py` et `android/play/build.gradle`, puis lancer `build.sh`. Il vérifie que les numéros sont partout les mêmes et met à jour `version.json`.
 - **Google Play** : le fichier `.aab` est fabriqué par GitHub Actions (`.github/workflows/android.yml`, projet Gradle dans `android/play/`). Il est signé si les secrets `PULSE_UPLOAD_KEYSTORE_B64`, `PULSE_UPLOAD_STOREPASS`, `PULSE_UPLOAD_KEYALIAS` (et `PULSE_UPLOAD_KEYPASS`) existent. Toutes les étapes sont dans [`docs/monetisation-publication.md`](docs/monetisation-publication.md).

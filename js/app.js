@@ -589,6 +589,7 @@
   }
 
   window.Pulse.on((ev) => {
+    if (ev === 'recording-limit') { toast('Durée maximale atteinte. Ton son va être enregistré.'); finishRecording(); return; }
     document.body.classList.toggle('is-playing', ev === 'start');
     if (ev === 'stop' && activeEditor) { activeEditor.setActive(false); activeEditor = null; }
     if (ev === 'stop' && window.Pulse.isRecording()) finishRecording();
@@ -1169,31 +1170,67 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
   }
 
   /* ---------- Studio ---------- */
-  function saveWav(blob, name) {
-    let where = 'Le fichier est dans ton dossier Téléchargements.';
-    if (ANDROID && ANDROID.saveWav) {
-      const fr = new FileReader();
-      fr.onload = () => {
-        let res = '';
-        try { res = ANDROID.saveWav(String(fr.result).split(',')[1], name); } catch (e) { res = ''; }
-        if (!res) { toast('Impossible d\'enregistrer le fichier.'); return; }
-        recordedSheet(blob, name, res.replace(/ : .*$/, '').replace('Son enregistré dans', 'Le fichier est dans') + '.');
-      };
-      fr.readAsDataURL(blob);
-      return;
-    }
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    recordedSheet(blob, name, where);
+  let savingWav = false;
+  const MAX_WAV_BYTES = 64 * 1024 * 1024, WAV_CHUNK_BYTES = 192 * 1024;
+  function readBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+      reader.onerror = reader.onabort = () => reject(new Error('Lecture audio impossible.'));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function saveWav(blob, name) {
+    if (savingWav) { toast('Attends la fin du précédent enregistrement.'); return false; }
+    savingWav = true;
+    try {
+      if (ANDROID) {
+        let result = '', token = '';
+        if (typeof ANDROID.beginWav === 'function') {
+          if (blob.size < 48 || blob.size > MAX_WAV_BYTES) throw new Error('Cet enregistrement est trop volumineux ou vide.');
+          try {
+            token = ANDROID.beginWav(await readBase64(blob.slice(0, 44)), name);
+            if (!token) throw new Error('Impossible de préparer le fichier audio.');
+            toast('Enregistrement du fichier audio…');
+            for (let offset = 44; offset < blob.size; offset += WAV_CHUNK_BYTES) {
+              const encoded = await readBase64(blob.slice(offset, offset + WAV_CHUNK_BYTES));
+              if (!ANDROID.appendWav(token, offset, encoded)) throw new Error('Impossible d’écrire le fichier audio.');
+            }
+            result = ANDROID.finishWav(token);
+            if (!result) throw new Error('Impossible de terminer le fichier audio.');
+            token = '';
+          } finally {
+            if (token) { try { ANDROID.abortWav(token); } catch (e) { /* transaction déjà annulée */ } }
+          }
+        } else if (typeof ANDROID.saveWav === 'function') {
+          // Compatibilité avec une ancienne WebView : ne pas franchir le pont
+          // en une seule chaîne Base64 volumineuse. Mettre à jour Pulse si besoin.
+          if (blob.size > 4 * 1024 * 1024) throw new Error('Mets Pulse à jour pour enregistrer un son plus long.');
+          result = ANDROID.saveWav(await readBase64(blob), name);
+          if (!result) throw new Error('Impossible d’enregistrer le fichier audio.');
+        } else throw new Error('Cette version de Pulse ne permet pas l’enregistrement natif.');
+        const actualName = String(result).split(' : ').pop() || name;
+        recordedSheet(blob, actualName, String(result).replace(/ : .*$/, '').replace('Son enregistré dans', 'Le fichier est dans') + '.');
+        return true;
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      recordedSheet(blob, name, 'Le fichier est dans ton dossier Téléchargements.');
+      return true;
+    } catch (error) {
+      toast(error.message || 'Impossible d’enregistrer le fichier audio.');
+      return false;
+    } finally { savingWav = false; }
   }
   // Après l'enregistrement : réécouter, et envoyer à quelqu'un
   function recordedSheet(blob, name, where) {
     if (closeBadge) closeBadge();
     let file = null;
     try { file = new File([blob], name, { type: 'audio/wav' }); } catch (e) { /* vieux navigateur */ }
-    const canAndroid = !!(ANDROID && ANDROID.shareWav);
+    const canAndroid = !!(ANDROID && ANDROID.shareWav && (typeof ANDROID.canShareWav !== 'function' || ANDROID.canShareWav()));
     const canWeb = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
     const url = URL.createObjectURL(blob);
     const s = openSheet(`<h2>🎉 Ta musique est prête ! <button class="btn-icon" data-close aria-label="Fermer">✕</button></h2>
@@ -1214,8 +1251,32 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
     const b = $('#rec-btn'); if (b) { b.classList.remove('recording'); b.textContent = '⏺ Enregistrer'; }
     if (!blob) return;
     const d = new Date(), p = (n) => String(n).padStart(2, '0');
-    saveWav(blob, `ma-musique-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}h${p(d.getMinutes())}-${p(d.getSeconds())}.wav`);
-    bump('recordings');
+    saveWav(blob, `ma-musique-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}h${p(d.getMinutes())}-${p(d.getSeconds())}.wav`).then(saved => { if (saved) bump('recordings'); });
+  }
+
+  const nativeProjects = !!(ANDROID && typeof ANDROID.openProject === 'function' && typeof ANDROID.saveProject === 'function');
+  let nativeRequestId = 0, pendingNativeProject = null;
+  function requestNativeProject(save, text, callback) {
+    if (pendingNativeProject) { toast('Un fichier est déjà en cours de sélection.'); return; }
+    const id = String(++nativeRequestId);
+    pendingNativeProject = { id, callback, save };
+    try {
+      if (!(save ? ANDROID.saveProject(id, text) : ANDROID.openProject(id))) throw new Error('Impossible d’ouvrir le sélecteur. Réessaie.');
+    } catch (e) {
+      pendingNativeProject = null;
+      callback('error', e.message || 'Sélecteur de fichiers indisponible.');
+    }
+  }
+  function onNativeProjectResult(id, status, text) {
+    const pending = pendingNativeProject;
+    if (!pending || pending.id !== id) return;
+    pendingNativeProject = null;
+    if (status === 'cancel') { toast('Sélection annulée.'); return; }
+    if (status === 'error') { pending.callback('error', typeof text === 'string' ? text : 'Erreur de fichier.'); return; }
+    if (status !== (pending.save ? 'saved' : 'opened') || typeof text !== 'string') {
+      pending.callback('error', 'Réponse de fichier invalide.'); return;
+    }
+    pending.callback(status, text);
   }
 
   function renderStudio() {
@@ -1241,8 +1302,8 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
             <div class="tempo"${hide('tempo')}><label for="tempo">🐢 Vitesse 🐇</label><input type="range" id="tempo" min="60" max="180" step="1"><output id="tempo-out"></output></div>
             <button class="btn rec-btn" id="rec-btn"${hide('record')} title="Enregistrer la musique dans un fichier .wav">⏺ Enregistrer</button>
             <button class="btn mix-btn" id="mix-btn"${hide('mixer')} title="Régler le volume, l'écho, la réverb… de chaque piste">🎚️ Table de mixage</button>
-            <button class="btn" id="project-export"${ANDROID ? ' hidden' : ''} title="Garder le code du morceau sur ton appareil">Exporter le code</button>
-            <button class="btn" id="project-import"${ANDROID ? ' hidden' : ''} title="Ouvrir un fichier Pulse déjà exporté">Importer un morceau</button>
+            <button class="btn" id="project-export"${ANDROID && !nativeProjects ? ' hidden' : ''} title="Garder le code du morceau sur ton appareil">Exporter le code</button>
+            <button class="btn" id="project-import"${ANDROID && !nativeProjects ? ' hidden' : ''} title="Ouvrir un fichier Pulse déjà exporté">Importer un morceau</button>
             <input id="project-file" type="file" accept=".pulse,application/json" hidden>
             <button class="btn btn-stage" id="stage-btn"${hide('stage')} title="Le code en grand, avec des images qui bougent avec la musique">🎬 Mode scène</button>
           </div>
@@ -1278,9 +1339,30 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
     syncTempo();
 
 
+    function importProjectText(text, token) {
+      if (token !== importToken || !ed.root.isConnected) return;
+      try {
+        const incoming = window.Pulse.importProject(text);
+        confirmSheet('Ouvrir ce morceau ?', 'Ton code actuel sera remplacé. Tu peux revenir en arrière avec Annuler. Le morceau ne joue pas tout seul.', 'Oui, ouvrir', () => {
+          if (token !== importToken || !ed.root.isConnected) return;
+          window.Pulse.stop();
+          ed.setCode(incoming);
+          toast('Morceau ouvert. Appuie sur Jouer pour l’écouter.');
+        });
+      } catch (e) { ed.msg(e.message, 'err'); }
+    }
+
     $('#project-export').addEventListener('click', () => {
       try {
         const data = window.Pulse.exportProject(ed.getCode());
+        if (nativeProjects) {
+          requestNativeProject(true, data, (status, msg) => {
+            if (status === 'saved') toast('Ton morceau a été enregistré.');
+            else if (ed.root.isConnected) ed.msg(msg, 'err');
+            else toast(msg);
+          });
+          return;
+        }
         const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
         const a = document.createElement('a');
         a.href = url; a.download = 'mon-morceau.pulse';
@@ -1290,22 +1372,25 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
       } catch (e) { toast(e.message); }
     });
     const projectFile = $('#project-file');
-    $('#project-import').addEventListener('click', () => projectFile.click());
     let importToken = 0;
+    $('#project-import').addEventListener('click', () => {
+      if (!nativeProjects) { projectFile.click(); return; }
+      // Ne pas invalider une sélection native déjà en cours.
+      if (pendingNativeProject) { toast('Un fichier est déjà en cours de sélection.'); return; }
+      const token = ++importToken;
+      requestNativeProject(false, '', (status, msg) => {
+        if (status === 'opened') importProjectText(msg, token);
+        else if (token === importToken && ed.root.isConnected) ed.msg(msg, 'err');
+      });
+    });
     projectFile.addEventListener('change', async () => {
       const token = ++importToken;
       const file = projectFile.files[0]; projectFile.value = '';
       if (!file) return;
       try {
         if (file.size > 100000) throw new Error('Ce fichier Pulse est trop volumineux.');
-        const incoming = window.Pulse.importProject(await file.text());
-        if (token !== importToken || !document.body.contains(ed.root)) return;
-        confirmSheet('Ouvrir ce morceau ?', 'Ton code actuel sera remplacé. Tu peux revenir en arrière avec Annuler. Le morceau ne joue pas tout seul.', 'Oui, ouvrir', () => {
-          window.Pulse.stop();
-          ed.setCode(incoming);
-          toast('Morceau ouvert. Appuie sur Jouer pour l’écouter.');
-        });
-      } catch (e) { if (token === importToken && document.body.contains(ed.root)) ed.msg(e.message, 'err'); }
+        importProjectText(await file.text(), token);
+      } catch (e) { if (token === importToken && ed.root.isConnected) ed.msg(e.message, 'err'); }
     });
 
     $('#presets').addEventListener('click', (e) => {
@@ -1330,6 +1415,7 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
     }));
     $('#rec-btn').addEventListener('click', () => {
       if (window.Pulse.isRecording()) { finishRecording(); return; }
+      if (savingWav) { toast('Attends la fin du précédent enregistrement.'); return; }
       if (!window.Pulse.isPlaying()) { const r = ed.play(); if (!r.ok) return; }
       window.Pulse.startRecording();
       const b = $('#rec-btn'); if (b) { b.classList.add('recording'); b.textContent = '⏹ Arrêter l\'enregistrement'; }
@@ -1920,7 +2006,14 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
     if (e.key === 'Escape') closeTerm();
   });
   // l'appli Android appelle ceci quand elle passe en arrière-plan
-  window.PulseApp = { pause: () => { if (window.Pulse.isRecording()) finishRecording(); window.Pulse.stop(); } };
+  window.PulseApp = { onNativeProjectResult, pause: () => { if (window.Pulse.isRecording()) finishRecording(); window.Pulse.stop(); } };
+  if (ANDROID && typeof ANDROID.openExternal === 'function') document.addEventListener('click', e => {
+    const a = e.target.closest('a[href]');
+    if (!a || !a.href.startsWith('https://') || a.href.startsWith('https://pulse.local/')) return;
+    e.preventDefault();
+    try { if (!ANDROID.openExternal(a.href)) toast('Lien externe non autorisé.'); }
+    catch (err) { toast('Impossible d’ouvrir le lien.'); }
+  });
 
   applySettings();
   updateStarCount();
