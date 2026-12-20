@@ -1,6 +1,6 @@
-<div align="center">
+<img src="docs/images/accroche.jpg" alt="Pulse Code : fais de la musique avec du code !">
 
-<img src="android/res/icon.png" width="96" alt="">
+<div align="center">
 
 # Pulse Code
 
@@ -10,8 +10,6 @@ Apprendre le *live coding* musical dès 10 ans : des leçons à écouter, des d�
 Site web · Appli Android · Gratuit · Sans pub · Aucune donnée collectée · Marche sans internet
 
 [**Télécharger l'appli Android (.apk)**](https://github.com/grecdel/Live-Coding-/raw/main/android/dist/pulse.apk) · version 1.2.0
-
-<img src="docs/captures/accueil.png" width="230" alt="Accueil de Pulse Code"> <img src="docs/captures/lecon.png" width="230" alt="Une leçon avec l'encadré Nouveau"> <img src="docs/captures/scene.png" width="230" alt="Le Mode scène, code en grand et images qui dansent">
 
 </div>
 
@@ -41,9 +39,103 @@ note("c3 e3 g3 <a3 b3>").wave("tri")
 | **12 avatars maison** | Bip l'enceinte, Kassi la cassette, Boum la grosse caisse… Toutes les icônes sont dessinées pour Pulse. |
 | **Choisir son matériel** | 4 installations complètes (du bricolage à ~60 € au studio pro) et 31 équipements à filtrer par niveau et budget. |
 
-<div align="center">
-<img src="docs/captures/studio.png" width="230" alt="Le Studio et ses boutons rapides"> <img src="docs/captures/mixage.png" width="230" alt="La table de mixage"> <img src="docs/captures/avatars.png" width="230" alt="Les 12 avatars Pulse">
-</div>
+## Les fonctions en images
+
+### L'accueil
+
+<img src="docs/images/accueil.jpg" width="280" alt="L'accueil">
+
+On retrouve son avatar, ce qu'on a déjà fait, et un gros bouton pour reprendre la leçon là où on s'était arrêté.
+
+### Les leçons
+
+<img src="docs/images/lecon.jpg" width="280" alt="Les leçons">
+
+15 leçons courtes, du premier son à une vraie performance. Chaque exemple se joue et se modifie directement dans la page.
+
+### Les outils arrivent au fil des leçons
+
+<img src="docs/images/outils-a-decouvrir.jpg" width="280" alt="Les outils arrivent au fil des leçons">
+
+Au début, il n'y a presque rien à l'écran. Chaque nouvel outil arrive avec la leçon qui l'explique, annoncé par un encadré « Nouveau ! ». Les plus pressés peuvent tout débloquer dans les Réglages.
+
+### Les mots magiques
+
+<img src="docs/images/mots-magiques.jpg" width="280" alt="Les mots magiques">
+
+Les vrais mots de la musique (cycle, réverb, octave…) sont soulignés : on les touche et une bulle les explique simplement.
+
+### « Corriger pour moi »
+
+<img src="docs/images/corriger.jpg" width="280" alt="« Corriger pour moi »">
+
+Une faute dans le code ? Pulse explique le problème en français simple et propose de le réparer d'un toucher.
+
+### Les défis
+
+<img src="docs/images/defi.jpg" width="280" alt="Les défis">
+
+12 défis corrigés tout de suite : Pulse écoute ce que joue ton code, te dit si c'est réussi, et donne un indice ou la solution si besoin.
+
+### Le Studio et les boutons rapides
+
+<img src="docs/images/studio.jpg" width="280" alt="Le Studio et les boutons rapides">
+
+Pour jouer librement. Sur téléphone, plus besoin du clavier : des boutons écrivent pour toi les sons, les notes (do, ré, mi…), les signes et les effets.
+
+### Les boucles toutes prêtes
+
+<img src="docs/images/boucles.jpg" width="280" alt="Les boucles toutes prêtes">
+
+15 boucles (rock, hip-hop, techno, house, disco…) à ajouter d'un toucher, pour démarrer un morceau en quelques secondes.
+
+### La table de mixage
+
+<img src="docs/images/mixage.jpg" width="280" alt="La table de mixage">
+
+Chaque piste a son volume, muet, solo, gauche/droite, écho, réverb et filtre. Pour tout le morceau : graves, médiums, aigus et compresseur. Un limiteur protège toujours les oreilles.
+
+### Enregistrer et partager
+
+<img src="docs/images/enregistrer.jpg" width="280" alt="Enregistrer et partager">
+
+On enregistre sa musique en fichier .wav, on l'écoute tout de suite, et un bouton permet de l'envoyer à quelqu'un.
+
+### Le Mode scène, style Néon
+
+<img src="docs/images/scene-neon.jpg" width="280" alt="Le Mode scène, style Néon">
+
+Le code en grand comme en concert : chaque mot s'allume quand son son joue, avec une boule d'énergie et des rouleaux de notes qui bougent avec la musique.
+
+### Le Mode scène, style Arc-en-ciel
+
+<img src="docs/images/scene-arc.jpg" width="280" alt="Le Mode scène, style Arc-en-ciel">
+
+Un deuxième style, plus coloré, avec des ondes qui suivent le son.
+
+### Les badges
+
+<img src="docs/images/badges.jpg" width="280" alt="Les badges">
+
+15 récompenses à gagner : premier son, premier défi, chasseur de bugs, producteur…
+
+### Avatars et réglages
+
+<img src="docs/images/reglages.jpg" width="280" alt="Avatars et réglages">
+
+12 avatars dessinés pour Pulse (Bip l'enceinte, Kassi la cassette…), un surnom, le thème clair ou sombre et le grand texte. Tout reste sur l'appareil.
+
+### Choisir son matériel
+
+<img src="docs/images/materiel.jpg" width="280" alt="Choisir son matériel">
+
+Un guide pour s'équiper selon son budget : du bricolage à environ 60 € jusqu'au studio complet, avec 31 équipements expliqués.
+
+### Les nouveautés
+
+<img src="docs/images/nouveautes.jpg" width="280" alt="Les nouveautés">
+
+Après une mise à jour, une petite fenêtre montre ce qui a changé. L'appli Android prévient aussi quand une nouvelle version existe.
 
 ## Pensé pour les enfants… et les adultes
 
@@ -103,7 +195,7 @@ js/changelog.js     journal des nouveautés (la 1re entrée = version actuelle)
 js/app.js           interface : éditeurs, boutons rapides, outils progressifs, pages
 version.json        dernière version publiée (fabriqué par android/build.sh)
 android/            appli Android (site embarqué dans une WebView)
-docs/               guide de publication et captures
+docs/               guide de publication ; docs/images : captures du README
 ```
 
 Pour ajouter une leçon, un exercice ou un équipement : modifier `js/content.js`. Les outils débloqués par chaque leçon sont dans `TOOL_UNLOCK` (`js/app.js`).
