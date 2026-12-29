@@ -128,12 +128,34 @@
   /* ---------- fenêtres (réglages, confirmation) ---------- */
   function openSheet(inner, label) {
     const back = el(`<div class="sheet-back" role="dialog" aria-modal="true" aria-label="${esc(label)}"><div class="sheet">${inner}</div></div>`);
-    const close = () => { back.remove(); document.removeEventListener('keydown', onKey); };
-    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    const trigger = document.activeElement;
+    const close = () => {
+      document.removeEventListener('keydown', onKey);
+      if (!back.isConnected) return;
+      const restore = back.contains(document.activeElement) || document.activeElement === document.body;
+      back.remove();
+      if (restore && trigger && trigger.isConnected) trigger.focus();
+    };
+    const onKey = (e) => {
+      const sheets = $$('.sheet-back');
+      if (sheets[sheets.length - 1] !== back) return;
+      if (e.key === 'Escape') { close(); return; }
+      if (e.key !== 'Tab') return;
+      const controls = $$('button, input, select, textarea, a[href], [tabindex]', back)
+        .filter(n => n.tabIndex >= 0 && !n.disabled && n.getClientRects().length);
+      const first = controls[0], last = controls[controls.length - 1];
+      if (first && (!back.contains(document.activeElement) ||
+          document.activeElement === (e.shiftKey ? first : last))) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    };
     back.addEventListener('click', (e) => { if (e.target === back || e.target.closest('[data-close]')) close(); });
     document.addEventListener('keydown', onKey);
     document.body.appendChild(back);
     back.close = close;
+    const cancel = $('[data-close]', back);
+    if (cancel) cancel.focus({ preventScroll: true });
     return back;
   }
   function confirmSheet(title, text, yes, onYes) {
@@ -141,7 +163,6 @@
       <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:20px">
         <button class="btn" data-close>Non, annuler</button><button class="btn btn-primary" data-yes>${yes}</button></div>`, title);
     $('[data-yes]', s).addEventListener('click', () => { s.close(); onYes(); });
-    $('[data-yes]', s).focus();
   }
 
   function openSettings() {
@@ -330,7 +351,7 @@
           <span class="ed-hint only-keyboard"><span class="kbd">Ctrl</span>+<span class="kbd">Entrée</span> jouer · <span class="kbd">Ctrl</span>+<span class="kbd">.</span> stop</span>
           ${tools.has('zoom') ? `<span class="ed-zoom"><button class="ed-zm" title="Loupe : change la taille du code" aria-label="Loupe : change la taille du code">🔍<small>Taille</small></button></span>` : ''}
         </div>
-        <div class="ed-body"><pre aria-hidden="true"></pre><textarea rows="1" maxlength="${window.Pulse.limits.code}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Code de la musique"></textarea></div>
+        <div class="ed-body"><pre aria-hidden="true"></pre><textarea rows="1" maxlength="${window.Pulse.limits.code}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Code de la musique" aria-keyshortcuts="Control+Enter Control+]" title="Ctrl + ] pour insérer deux espaces"></textarea></div>
         ${cats.length || tools.has('cursor') ? `<div class="ed-tabs" role="tablist" aria-label="Boutons rapides">
           ${cats.map((c) => `<button class="ed-tab" role="tab" data-cat="${c.id}" tabindex="-1"><span aria-hidden="true">${c.icon}</span><small>${c.name}</small></button>`).join('')}
           ${tools.has('cursor') ? `<span class="ed-quick"><span class="ed-quick-l">Curseur :</span>
@@ -557,8 +578,11 @@
     ta.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); opts.onRun ? opts.onRun(ed) : ed.play(); }
       else if ((e.ctrlKey || e.metaKey) && e.key === '.') { e.preventDefault(); window.Pulse.stop(); }
-      else if (e.key === 'Tab' && !e.shiftKey) {
+      // Tab et Maj+Tab doivent permettre de sortir du champ sans modifier le code.
+      else if (e.ctrlKey && !e.altKey && e.key === ']') {
         e.preventDefault();
+        if (ta.value.length - (ta.selectionEnd - ta.selectionStart) + 2 > ta.maxLength) return;
+        remember();
         ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end');
         sync();
       }
@@ -1291,7 +1315,8 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
   function requestNativeProject(save, text, callback) {
     if (pendingNativeProject) { toast('Un fichier est déjà en cours de sélection.'); return; }
     const id = String(++nativeRequestId);
-    pendingNativeProject = { id, callback, save };
+    const trigger = $(save ? '#project-export' : '#project-import');
+    pendingNativeProject = { id, callback, save, trigger };
     try {
       if (!(save ? ANDROID.saveProject(id, text) : ANDROID.openProject(id))) throw new Error('Impossible d’ouvrir le sélecteur. Réessaie.');
     } catch (e) {
@@ -1303,6 +1328,10 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
     const pending = pendingNativeProject;
     if (!pending || pending.id !== id) return;
     pendingNativeProject = null;
+    // Le sélecteur peut laisser le focus sur le document. Respecter toute navigation ultérieure.
+    if (pending.trigger && pending.trigger.isConnected && document.activeElement === document.body) {
+      pending.trigger.focus();
+    }
     if (status === 'cancel') { toast('Sélection annulée.'); return; }
     if (status === 'error') { pending.callback('error', typeof text === 'string' ? text : 'Erreur de fichier.'); return; }
     if (status !== (pending.save ? 'saved' : 'opened') || typeof text !== 'string') {
@@ -2037,7 +2066,7 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
     if (closeStage) closeStage();
     activeEditor = null;
     closeTerm();
-    $$('.sheet-back').forEach((n) => n.remove());
+    $$('.sheet-back').reverse().forEach(n => n.close());
     ROUTES[r](arg);
     $$('.nav a, .tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.route === r));
     const key = r + '/' + (arg || '');

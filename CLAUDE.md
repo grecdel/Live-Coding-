@@ -67,3 +67,6 @@ Un .pulse UTF-8 altéré peut rester syntaxiquement valide après remplacement s
 
 ### Reprise P1
 Le minuteur de tempo pouvait rejouer après pause. Invalider les lectures différées à la pause et à l’arrêt. Respecter un brouillon vide et signaler l’échec du stockage en gardant la saisie en mémoire. Rejouer tests/resume.cjs, voir docs/p1-pulse.md pour les signaux et limites. La construction Android isolée part de HEAD via android/tools/test-only.sh.
+
+### Clavier et confirmations
+Tab et Maj+Tab quittent l’éditeur sans écraser la sélection. Ctrl+] insère deux espaces. Une confirmation doit démarrer sur Annuler, conserver Tab dans la fenêtre et rendre le focus à la fermeture. Un retour de sélecteur ne doit pas reprendre le focus à un contrôle actif. Rejouer node tests/focus.cjs. Seule la dernière section simule le pont Android, sans preuve de TalkBack ou de SAF réel.

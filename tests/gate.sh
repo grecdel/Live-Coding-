@@ -11,6 +11,7 @@ echo "Preuves locales : $PULSE_TEST_OUTPUT"
 node tests/browser.cjs
 node tests/resume.cjs
 node tests/course.cjs
+node tests/focus.cjs
 bash tests/native/run.sh "$PULSE_TEST_OUTPUT/pulse-generated.wav"
 node tests/native-browser.cjs
 bash tests/native/run.sh "$PULSE_TEST_OUTPUT/native-mock-generated.wav"
