@@ -61,3 +61,9 @@ ni build. Langage inspiré de la mini-notation de TidalCycles / Strudel (voir `R
   ne jamais demander au propriétaire de coller un secret dans la conversation.
 - Vérifier soi-même (tests, captures) avant de dire qu'une chose marche ; dire franchement ce qui n'a pas pu être essayé.
 - Mettre à jour ce fichier quand une décision du propriétaire change le projet.
+
+### Import et export du studio
+Un .pulse UTF-8 altéré peut rester syntaxiquement valide après remplacement silencieux dans un commentaire. Refuser avant confirmation par décodage strict, conserver brouillon et pistes. À 768 px, faire défiler le bouton d’export hors de la barre fixe avant un vrai clic. Rejouer `bash tests/gate.sh` (préparation dans docs/p0-pulse.md). SAF et WebView restent à vérifier sur appareil.
+
+### Reprise P1
+Le minuteur de tempo pouvait rejouer après pause. Invalider les lectures différées à la pause et à l’arrêt. Respecter un brouillon vide et signaler l’échec du stockage en gardant la saisie en mémoire. Rejouer tests/resume.cjs, voir docs/p1-pulse.md pour les signaux et limites. La construction Android isolée part de HEAD via android/tools/test-only.sh.

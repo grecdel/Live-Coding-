@@ -64,8 +64,17 @@ async function delay(ms){await new Promise(r=>setTimeout(r,ms))}
       await p.locator('#studio-editor .ed-msg.err').waitFor();
       assert.equal(await editor.inputValue(),code);
       assert.equal(await p.evaluate(()=>Pulse.getTracks()[0].gen),gen);
+      // Une séquence UTF-8 invalide dans un commentaire resterait jouable après remplacement silencieux.
+      const corrupt=Buffer.from(JSON.stringify({format:'pulse-code',version:1,code:code+'\n// @'}));
+      corrupt[corrupt.lastIndexOf(64)]=0xff;
+      await picker.setInputFiles({name:'corrupt.pulse',mimeType:'application/json',buffer:corrupt});
+      await p.locator('#studio-editor .ed-msg.err, button[data-yes]').filter({hasText:/UTF-8|Oui/}).first().waitFor({timeout:3000});
+      assert.equal(await p.locator('button[data-yes]').count(),0,'UTF-8 invalide proposé à la confirmation');
+      assert.match(await p.locator('#studio-editor .ed-msg.err').innerText(),/UTF-8/);
+      assert.equal(await editor.inputValue(),code);
+      assert.equal(await p.evaluate(()=>Pulse.getTracks()[0].gen),gen);
       // Import accepté, sans jouer; annulation protège la version ouverte.
-      const good='bpm(92)\ns("hh*4").gain(.3)';
+      const good='// été ☀\nbpm(92)\ns("hh*4").gain(.3)';
       const data=Buffer.from(JSON.stringify({format:'pulse-code',version:1,code:good}));
       await picker.setInputFiles({name:'good.pulse',mimeType:'application/json',buffer:data});
       await p.locator('button[data-yes]').waitFor();
@@ -79,9 +88,9 @@ async function delay(ms){await new Promise(r=>setTimeout(r,ms))}
       // Le master ne doit pas remonter : après l'arrêt aucune trace mesurable.
       const max=await p.evaluate(()=>{const a=Pulse.analyser(),b=new Float32Array(a.fftSize);a.getFloatTimeDomainData(b);return Math.max(...b.map(Math.abs))});
       assert.ok(max < .001, 'signal résiduel après stop: '+max);
-      const downloaded=p.waitForEvent('download');
-      await p.locator('#project-export').click();
-      const d=await downloaded;
+      await p.locator('#project-export').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+      const [d]=await Promise.all([p.waitForEvent('download'),
+        p.locator('#project-export').click({timeout:5000})]);
       assert.equal(d.suggestedFilename(),'mon-morceau.pulse');
       const bytes=await fs.readFile(await d.path(),'utf8');
       assert.equal(JSON.parse(bytes).code,good);
@@ -108,6 +117,7 @@ async function delay(ms){await new Promise(r=>setTimeout(r,ms))}
         assert.equal(wavBytes.toString('ascii',0,4),'RIFF');
         assert.equal(wavBytes.toString('ascii',8,12),'WAVE');
         assert.ok(wavBytes.length>44);
+        assert.ok(wavBytes.subarray(44).some(b=>b!==0),'PCM silencieux');
         assert.equal(wavBytes.readUInt32LE(40),wavBytes.length-44);
         await fs.writeFile(path.join(output, 'pulse-generated.wav'), wavBytes);
         await p.getByRole('button',{name:'OK',exact:true}).click();

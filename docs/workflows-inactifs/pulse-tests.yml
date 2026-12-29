@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'js/**'
+      - 'css/**'
+      - 'fonts/**'
       - 'android/**'
       - 'index.html'
       - 'tests/**'
@@ -12,6 +14,8 @@ on:
     branches: [main]
     paths:
       - 'js/**'
+      - 'css/**'
+      - 'fonts/**'
       - 'android/**'
       - 'index.html'
       - 'tests/**'
@@ -23,20 +27,19 @@ permissions:
 jobs:
   moteur:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Syntaxe
-        run: for f in js/*.js; do node --check "$f" || exit 1; done
-      - name: Régressions du langage musical
-        run: node --test tests/engine.test.cjs
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Politique WebView et transactions WAV (JVM)
-        run: bash tests/native/run.sh
+      - name: Installer Playwright et Chromium pour les tests locaux
+        run: |
+          npm ci --prefix tests --ignore-scripts --no-audit --no-fund
+          tests/node_modules/.bin/playwright install --with-deps chromium --only-shell
+      - name: Moteur, studio, pont simulé et relecture JVM des deux WAV
+        run: bash tests/gate.sh

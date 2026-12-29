@@ -26,7 +26,7 @@
         return x;
       } catch (e) { return d; }
     },
-    set(k, v) { try { localStorage.setItem('pulse:' + k, JSON.stringify(v)); } catch (e) { /* stockage indisponible */ } },
+    set(k, v) { try { localStorage.setItem('pulse:' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
     clear() { try { Object.keys(localStorage).filter((k) => k.startsWith('pulse:')).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* */ } },
   };
   const doneSet = (k) => new Set(store.get(k, []));
@@ -44,6 +44,7 @@
 
   // Confettis : une petite gerbe qui jaillit de la carte (badge, « Bravo »), sans pleuvoir sur tout l'écran
   function confetti(from) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const colors = ['#a78bfa', '#22d3ee', '#f472b6', '#34d399', '#fbbf24'];
     const r = from && from.getBoundingClientRect ? from.getBoundingClientRect() : null;
     const x0 = r ? r.left + r.width / 2 : innerWidth / 2, y0 = r ? r.top + 10 : innerHeight - 140;
@@ -187,7 +188,7 @@
       s.close();
       confirmSheet('Tout effacer ?', 'Tes leçons terminées, tes défis réussis et tes badges seront effacés. Ça ne peut pas être annulé.', 'Oui, tout effacer', () => {
         const keep = { ...settings };
-        store.clear(); store.set('settings', keep);
+        unsavedStudio = null; store.clear(); store.set('settings', keep);
         Object.keys(stats).forEach((k) => { stats[k] = Array.isArray(stats[k]) ? [] : 0; });
         updateStarCount(); toast('Tout est effacé. C\'est reparti !'); router();
       });
@@ -226,6 +227,13 @@
 
   /* ---------- éditeur jouable ---------- */
   let activeEditor = null;
+  let playbackEpoch = 0;
+  function queuePlay(ed, run, delay) {
+    const epoch = playbackEpoch;
+    return setTimeout(() => {
+      if (epoch === playbackEpoch && ed.root.isConnected) run();
+    }, delay);
+  }
   const KEY_SYMBOLS = ['"', '~', '*2', '*4', '*8', '[', ']', '<', '>', ',', '.', '(', ')'];
   const KEY_DRUMS = ['bd', 'sd', 'hh', 'oh', 'cp', 'rim', 'lt', 'cb'];
   const KEY_NOTES = ['c3', 'd3', 'e3', 'f3', 'g3', 'a3', 'b3', 'c4'];
@@ -349,7 +357,16 @@
         if (text) {
           // une erreur à corriger passe avant la fête : la carte badge s'efface
           if (kind === 'err' && closeBadge) closeBadge();
-          if (kind === 'err') ed.errCode = ta.value;
+          if (kind === 'err') {
+            ed.errCode = ta.value;
+            // Inclure les avertissements de sons muets, même si le code est valide.
+            clearTimeout(ed.messageTimer);
+            ed.messageTimer = setTimeout(() => {
+              if (msgEl.isConnected && msgEl.classList.contains('err')) {
+                msgEl.scrollIntoView({ block: 'center', behavior: 'auto' });
+              }
+            }, 300);
+          }
           msgEl.appendChild(document.createTextNode(text));
           if (fix) {
             const b = el('<div class="fix"><button class="btn btn-sm btn-primary">✨ Corriger pour moi</button></div>');
@@ -473,7 +490,7 @@
       if (focused || !isTouch) ta.focus();
       // une boucle ajoutée pendant que ça joue : on l'entend tout de suite
       const live = ed.root.classList.contains('is-active') && window.Pulse.isPlaying();
-      if (live && k.cls !== 'loop' && (k.word || k.meth || k.line)) { clearTimeout(ed.liveTimer); ed.liveTimer = setTimeout(() => (opts.onRun ? opts.onRun(ed) : ed.play()), 250); }
+      if (live && k.cls !== 'loop' && (k.word || k.meth || k.line)) { clearTimeout(ed.liveTimer); ed.liveTimer = queuePlay(ed, () => (opts.onRun ? opts.onRun(ed) : ed.play()), 250); }
       if (k.cls === 'loop') {
         if (ed.root.classList.contains('is-active') && window.Pulse.isPlaying()) { opts.onRun ? opts.onRun(ed) : ed.play(); toast('🔁 Boucle ajoutée : ' + k.label); }
         else toast('🔁 ' + k.label + ' ajoutée : appuie sur ▶ Jouer');
@@ -565,8 +582,6 @@
     try { r = window.Pulse.evaluate(ed.getCode()); } catch (e) { r = { ok: false, error: e.message }; }
     if (!r.ok) {
       ed.hadError = true; ed.msg('🤖 ' + r.error, 'err', r.fix);
-      // le message doit se voir, même s'il est sous l'écran
-      setTimeout(() => { const m = $('.ed-msg', ed.root); if (m && m.scrollIntoView) m.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 300);
       return r;
     }
     if (ed.hadError) { ed.hadError = false; bump('fixes'); }
@@ -591,6 +606,7 @@
   window.Pulse.on((ev) => {
     if (ev === 'recording-limit') { toast('Durée maximale atteinte. Ton son va être enregistré.'); finishRecording(); return; }
     document.body.classList.toggle('is-playing', ev === 'start');
+    if (ev === 'stop') playbackEpoch++;
     if (ev === 'stop' && activeEditor) { activeEditor.setActive(false); activeEditor = null; }
     if (ev === 'stop' && window.Pulse.isRecording()) finishRecording();
   });
@@ -1029,11 +1045,23 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
     const exLesson = LESSONS.findIndex((l) => l.id === EX_LESSON[ex.id]);
     const exTools = settings.toolsMode === 'all' ? new Set(ALL_TOOLS) : unlockedUpTo(Math.max(reachIdx(), exLesson, 1));
     // le bouton ↺ revient au code de départ du défi, pas au brouillon
-    const ed = createEditor(store.get(draftKey, ex.starter), { tools: exTools, resetTo: ex.starter, notes, onChange: (c) => store.set(draftKey, c), onRun: (e) => check(e) });
-    $('#ex-editor').appendChild(ed.root);
     const fb = $('#ex-fb');
+    let checkedCode = null;
+    const ed = createEditor(store.get(draftKey, ex.starter), {
+      tools: exTools, resetTo: ex.starter, notes, onRun: check,
+      onChange(c) {
+        store.set(draftKey, c);
+        if (checkedCode !== null && c !== checkedCode) {
+          checkedCode = null;
+          fb.className = 'ex-feedback';
+          fb.textContent = '';
+        }
+      }
+    });
+    $('#ex-editor').appendChild(ed.root);
 
     function check(edi) {
+      checkedCode = edi.getCode();
       const r = playEditor(edi);
       if (!r.ok) { fb.className = 'ex-feedback show ko'; fb.textContent = 'Il y a une erreur dans le code : lis le message de Bip juste au-dessus.'; return; }
       let res;
@@ -1043,7 +1071,11 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
         if (first && !helped) bump('noHelpWins');
         markDone('exercises', ex.id);
         fb.className = 'ex-feedback show ok';
-        fb.innerHTML = `<strong>🎉 Bravo, défi réussi !</strong> Écoute ce que tu as créé… ${next ? `<a href="#exercices/${next.id}">Défi suivant →</a>` : 'Tu as réussi tous les défis !'}`;
+        const done = doneSet('exercises');
+        const remaining = EXERCISES.find(e => !done.has(e.id));
+        const target = next && !done.has(next.id) ? next : remaining;
+        const link = target ? `<a href="#exercices/${target.id}">${target === next ? 'Défi suivant' : 'Continuer les défis'} →</a>` : 'Tu as réussi tous les défis !';
+        fb.innerHTML = `<strong>🎉 Bravo, défi réussi !</strong> Écoute ce que tu as créé… ${link}`;
         if (first) { confetti(fb); $$('.side-link.active').forEach((a) => { a.classList.add('done'); $('.check', a).textContent = '✓'; }); }
       } else {
         fb.className = 'ex-feedback show ko';
@@ -1279,8 +1311,9 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
     pending.callback(status, text);
   }
 
+  let unsavedStudio = null;
   function renderStudio() {
-    const saved = store.get('studio', '');
+    const saved = unsavedStudio ?? store.get('studio', '// Ma batterie\nbpm(110)\ns("bd hh sd hh")\n');
     const tools = myTools();
     const locked = ALL_TOOLS.filter((t) => !tools.has(t));
     const hide = (t) => (tools.has(t) ? '' : ' hidden');
@@ -1288,7 +1321,8 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
       <div class="page-head fade-in">
         <div class="eyebrow">Jouer librement</div>
         <h1 class="section-title">Studio</h1>
-        <p class="section-sub" style="margin-bottom:0">Ton espace de création. Choisis un morceau pour t'inspirer, ou pars d'une page blanche. Ton code est gardé automatiquement.</p>
+        <p class="section-sub" style="margin-bottom:0">Ton espace de création. Choisis un morceau pour t'inspirer, ou pars d'une page blanche. <span id="studio-saved">Ton code est gardé automatiquement.</span></p>
+        <p role="alert" id="studio-storage" hidden>Stockage indisponible. Ton code reste en mémoire ici. Exporte-le avant de fermer ou de recharger la page.</p>
       </div>
       <div class="studio">
         <div>
@@ -1315,7 +1349,18 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
         </aside>
       </div></div>`;
 
-    const ed = createEditor(saved || '// Ma batterie\nbpm(110)\ns("bd hh sd hh")\n', { tools, keyTab: 'loop', onChange: (c) => { store.set('studio', c); syncTempo(); } });
+    let previous = saved;
+    const warning = $('#studio-storage'), savedLabel = $('#studio-saved');
+    const ed = createEditor(saved, { tools, keyTab: 'loop', onChange: (c) => {
+      // Le premier dessin et le zoom ne doivent jamais écraser un fichier illisible.
+      if (!ed.root.isConnected || (previous === c && unsavedStudio === null)) return;
+      previous = c;
+      const ok = store.set('studio', c);
+      unsavedStudio = ok ? null : c;
+      warning.hidden = ok;
+      savedLabel.hidden = !ok;
+      syncTempo();
+    } });
     $('#studio-editor').appendChild(ed.root);
     const ta = $('textarea', ed.root);
     const tempo = $('#tempo'), tout = $('#tempo-out');
@@ -1334,7 +1379,7 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
       const c = ed.getCode();
       ed.setCode(/\bbpm\(\s*[\d.]+\s*\)/.test(c) ? c.replace(/\bbpm\(\s*[\d.]+\s*\)/g, `bpm(${b})`) : `bpm(${b})\n${c}`);
       clearTimeout(tempoTimer);
-      if (activeEditor === ed) tempoTimer = setTimeout(() => ed.play(), 120);
+      if (activeEditor === ed) tempoTimer = queuePlay(ed, () => ed.play(), 120);
     });
     syncTempo();
 
@@ -1389,7 +1434,11 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
       if (!file) return;
       try {
         if (file.size > 100000) throw new Error('Ce fichier Pulse est trop volumineux.');
-        importProjectText(await file.text(), token);
+        const bytes = await file.arrayBuffer();
+        let text;
+        try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+        catch (_) { throw new Error('Ce fichier Pulse contient du texte UTF-8 invalide.'); }
+        importProjectText(text, token);
       } catch (e) { if (token === importToken && ed.root.isConnected) ed.msg(e.message, 'err'); }
     });
 
@@ -2006,7 +2055,7 @@ note("0 2 4 6").scale("c4:minor").wave("tri").delay(0.4).gain(0.3)`, { tools: my
     if (e.key === 'Escape') closeTerm();
   });
   // l'appli Android appelle ceci quand elle passe en arrière-plan
-  window.PulseApp = { onNativeProjectResult, pause: () => { if (window.Pulse.isRecording()) finishRecording(); window.Pulse.stop(); } };
+  window.PulseApp = { onNativeProjectResult, pause: () => { playbackEpoch++; if (window.Pulse.isRecording()) finishRecording(); window.Pulse.stop(); } };
   if (ANDROID && typeof ANDROID.openExternal === 'function') document.addEventListener('click', e => {
     const a = e.target.closest('a[href]');
     if (!a || !a.href.startsWith('https://') || a.href.startsWith('https://pulse.local/')) return;

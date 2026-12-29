@@ -116,6 +116,7 @@ const server = http.createServer(async (req, res) => {
     const wav=Buffer.concat([audio.header,...audio.chunks].map(x=>Buffer.from(x,'base64')));
     assert.equal(wav.toString('ascii',0,4),'RIFF');assert.equal(wav.toString('ascii',8,12),'WAVE');
     assert.equal(wav.length,audio.expect);assert.ok(audio.chunks.length>=2);
+    assert.ok(wav.subarray(44).some(b=>b!==0),'PCM silencieux');
     await fs.writeFile(path.join(output,'native-mock-generated.wav'),wav);
     await page.getByRole('button',{name:'OK',exact:true}).click();
     await page.evaluate(()=>{__nativeTest.failAppend=true});

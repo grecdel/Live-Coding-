@@ -6,3 +6,5 @@ android/play/.gradle/
 *.p12
 *.jks
 *.keystore
+
+tests/node_modules/

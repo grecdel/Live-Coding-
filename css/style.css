@@ -661,6 +661,7 @@ body.badge-on .toast { bottom: calc(130px + env(safe-area-inset-bottom)); }
   .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 58px; border-radius: 14px; text-decoration: none; color: var(--muted); font-size: .8rem; font-weight: 700; }
   .tabbar a .ti { font-size: 1.5rem; line-height: 1.1; }
   .tabbar a.active { color: var(--text); background: var(--panel-2); }
+  html { scroll-padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
   body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
   /* au-dessus de la barre d'onglets du bas */
   .toast { bottom: calc(82px + env(safe-area-inset-bottom)); }
@@ -677,6 +678,7 @@ body.badge-on .toast { bottom: calc(130px + env(safe-area-inset-bottom)); }
   .hero-stats { gap: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
